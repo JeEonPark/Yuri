@@ -104,7 +104,10 @@ final class CallWindow: NSObject, NSWindowDelegate {
         )
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
+        // Moved by its strip (WindowDragArea): since macOS 27 the system no longer drags a window
+        // by a background SwiftUI draws.
+        panel.isMovableByWindowBackground = false
+        panel.isMovable = false
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
@@ -118,6 +121,8 @@ final class CallWindow: NSObject, NSWindowDelegate {
         page.wantsLayer = true
         page.translatesAutoresizingMaskIntoConstraints = false
         let bar = NSHostingView(rootView: CallWindowBar { [weak self] in self?.returnToTab() })
+        // The strip is the title bar: no room left for one above its content.
+        bar.safeAreaRegions = []
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(page)
         content.addSubview(bar)
@@ -176,6 +181,7 @@ private struct CallWindowBar: View {
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WindowDragArea())
         .background(.regularMaterial)
     }
 }

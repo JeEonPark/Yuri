@@ -480,10 +480,13 @@ final class WindowDragView: NSView {
     private var startOrigin: NSPoint = .zero
 
     override var mouseDownCanMoveWindow: Bool { false }
+    /// A window behind another app's moves with the first drag, as windows do.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
-        if event.clickCount == 2 {
+        // (Not a floating call or picture-in-picture window: it would fill the screen.)
+        if event.clickCount == 2, !(window is NSPanel) {
             window.performZoom(nil)
             return
         }

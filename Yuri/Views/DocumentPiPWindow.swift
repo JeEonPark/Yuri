@@ -152,7 +152,10 @@ final class DocumentPiPWindow: NSObject, NSWindowDelegate, WKUIDelegate, WKNavig
         )
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
+        // Moved by its strip (WindowDragArea): since macOS 27 the system no longer drags a window
+        // by a background SwiftUI draws.
+        panel.isMovableByWindowBackground = false
+        panel.isMovable = false
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
@@ -167,6 +170,8 @@ final class DocumentPiPWindow: NSObject, NSWindowDelegate, WKUIDelegate, WKNavig
         page.wantsLayer = true
         page.translatesAutoresizingMaskIntoConstraints = false
         let bar = NSHostingView(rootView: bar(allowsReturn: true))
+        // The strip is the title bar: no room left for one above its content.
+        bar.safeAreaRegions = []
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(page)
         content.addSubview(bar)
@@ -237,6 +242,7 @@ struct DocumentPiPBar: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .padding(.leading, 64)
+                .allowsHitTesting(false)
             Spacer(minLength: 8)
             if allowsReturn {
                 Button(action: onReturn) {
@@ -250,6 +256,7 @@ struct DocumentPiPBar: View {
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WindowDragArea())
         .background(.regularMaterial)
     }
 }
