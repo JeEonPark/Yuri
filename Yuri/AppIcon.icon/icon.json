@@ -1,0 +1,57 @@
+{
+  "fill": {
+    "solid": "display-p3:0.34000,0.40000,0.50000,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "FrontChrome.svg",
+          "name": "Chrome"
+        },
+        {
+          "glass": true,
+          "image-name": "Front.svg",
+          "name": "Window",
+          "opacity": 0.28
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.85
+      },
+      "blur-material": 0.25
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "BackChrome.svg",
+          "name": "Chrome"
+        },
+        {
+          "glass": true,
+          "image-name": "Back.svg",
+          "name": "Window",
+          "opacity": 0.38
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.75
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

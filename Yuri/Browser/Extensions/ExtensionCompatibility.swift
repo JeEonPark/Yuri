@@ -1,0 +1,162 @@
+import Foundation
+
+/// Chrome builds of extensions sometimes use Chrome APIs WebKit doesn't have; one missing
+/// piece at the top of a background script stops the whole extension (AdBlock and uBlock
+/// died on `Object.values(chrome.webRequest.ResourceType)`: no popup, no blocking).
+///
+/// Yuri's copy of each installed extension gets a small shim that fills those gaps first:
+/// the background service worker becomes a wrapper that loads the shim, then the original.
+/// What the shim adds does nothing; it only keeps the extension from failing on it.
+enum ExtensionCompatibility {
+    static let shimName = "yuri-chrome-shim.js"
+    static let wrapperName = "yuri-background.js"
+    /// An invisible extension page that keeps a connection to the background open.
+    static let keepAlivePage = "yuri-keep-alive.html"
+    private static let keepAliveScript = "yuri-keep-alive.js"
+    private static let originalKey = "yuri_original_service_worker"
+
+    /// Prepares an installed extension's folder (idempotent; run before every load, so a
+    /// newer shim reaches extensions installed earlier).
+    static func prepare(_ folder: URL) {
+        let manifestURL = folder.appending(path: "manifest.json")
+        guard let data = try? Data(contentsOf: manifestURL),
+              var manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var background = manifest["background"] as? [String: Any] else { return }
+        try? shim.write(to: folder.appending(path: shimName), atomically: true, encoding: .utf8)
+        try? #"<!doctype html><script src="yuri-keep-alive.js"></script>"#
+            .write(to: folder.appending(path: keepAlivePage), atomically: true, encoding: .utf8)
+        try? keepAlive.write(to: folder.appending(path: keepAliveScript), atomically: true, encoding: .utf8)
+
+        var changed = false
+        if let worker = background["service_worker"] as? String {
+            let original = manifest[originalKey] as? String ?? worker
+            // The wrapper sits beside the original: the worker's own address decides where
+            // its relative imports ("lib.js", webpack chunks) are looked up.
+            let directory = (original as NSString).deletingLastPathComponent
+            let name = (original as NSString).lastPathComponent
+            let wrapperPath = directory.isEmpty ? wrapperName : "\(directory)/\(wrapperName)"
+            let isModule = (background["type"] as? String) == "module"
+            let wrapper = isModule
+                ? "import '/\(shimName)';\nimport './\(name)';\n"
+                : "importScripts('/\(shimName)', '\(name)');\n"
+            try? wrapper.write(to: folder.appending(path: wrapperPath), atomically: true, encoding: .utf8)
+            if worker != wrapperPath {
+                manifest[originalKey] = original
+                background["service_worker"] = wrapperPath
+                changed = true
+            }
+        }
+        // A background page made of scripts (also when listed beside a service worker,
+        // where WebKit may run the scripts): the shim goes first.
+        if var scripts = background["scripts"] as? [String], scripts.first != shimName {
+            scripts.insert(shimName, at: 0)
+            background["scripts"] = scripts
+            changed = true
+        }
+        guard changed else { return }
+        manifest["background"] = background
+        if let updated = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]) {
+            try? updated.write(to: manifestURL, options: .atomic)
+        }
+    }
+
+    /// WebKit stops an idle extension background after about 30 seconds and starts it again
+    /// for the next event; some extensions (AdBlock) take longer to start than their popup
+    /// waits ("Oops, the menu had trouble loading"). WebKit keeps a background running while
+    /// a connection to it is open, so this page holds one, reconnecting if it drops. Opened
+    /// when the extension's toolbar button is used, for a few minutes (not for good: idle
+    /// ad-blocker backgrounds held a quarter of a gigabyte each).
+    private static let keepAlive = #"""
+    (function connect() {
+      const api = globalThis.browser || globalThis.chrome;
+      const port = api.runtime.connect({ name: 'yuri-keep-alive' });
+      const timer = setInterval(() => { try { port.postMessage(0); } catch (e) {} }, 20000);
+      // One timer per connection: the old one goes when the connection drops.
+      port.onDisconnect.addListener(() => { clearInterval(timer); setTimeout(connect, 1000); });
+    })();
+    """#
+
+    static let shim = #"""
+// Fills in Chrome extension APIs WebKit doesn't have, so Chrome builds of extensions start.
+// In the background: accept Yuri's keep-alive connection (see ExtensionCompatibility).
+if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_background_page.html')) {
+  try {
+    (globalThis.browser || globalThis.chrome).runtime.onConnect.addListener(port => {
+      if (port.name === 'yuri-keep-alive') port.onMessage.addListener(() => {});
+    });
+  } catch (e) {}
+}
+(() => {
+  const native = globalThis.browser || globalThis.chrome;
+  if (!native) return;
+  const emptyEvent = () => ({ addListener() {}, removeListener() {}, hasListener() { return false; }, hasListeners() { return false; } });
+  const done = (value, callback) => { const p = Promise.resolve(value); if (typeof callback === 'function') p.then(callback); return p; };
+  const step = action => { try { action(); } catch (e) {} };
+  // Sets a missing property, also where plain assignment is refused.
+  const fill = (target, name, value) => {
+    if (!target || target[name] !== undefined) return;
+    step(() => { target[name] = value; });
+    if (target[name] === undefined) step(() => Object.defineProperty(target, name, { value, configurable: true, writable: true }));
+  };
+
+  // Events WebKit doesn't send: listeners are accepted and simply never called.
+  const events = {
+    webNavigation: ['onBeforeNavigate', 'onCommitted', 'onDOMContentLoaded', 'onCompleted', 'onErrorOccurred', 'onCreatedNavigationTarget', 'onReferenceFragmentUpdated', 'onTabReplaced', 'onHistoryStateUpdated'],
+    tabs: ['onCreated', 'onUpdated', 'onMoved', 'onActivated', 'onHighlighted', 'onDetached', 'onAttached', 'onRemoved', 'onReplaced', 'onZoomChange'],
+    webRequest: ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired', 'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred', 'onActionIgnored'],
+    runtime: ['onStartup', 'onInstalled', 'onSuspend', 'onSuspendCanceled', 'onUpdateAvailable', 'onConnect', 'onMessage', 'onConnectExternal', 'onMessageExternal', 'onRestartRequired'],
+    windows: ['onCreated', 'onRemoved', 'onFocusChanged', 'onBoundsChanged'],
+    contextMenus: ['onClicked'],
+    action: ['onClicked', 'onUserSettingsChanged'],
+    alarms: ['onAlarm'],
+    permissions: ['onAdded', 'onRemoved'],
+    storage: ['onChanged'],
+    declarativeNetRequest: ['onRuleMatchedDebug'],
+  };
+  // WebKit's webRequest refuses a whole listener over one thing it doesn't support (a
+  // WebSocket address, a resource type it doesn't know); drop just that part.
+  const types = new Set(['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other']);
+  const filterListeners = event => {
+    if (!event || !event.addListener || event.__yuriFiltered) return;
+    const addListener = event.addListener.bind(event);
+    event.addListener = (callback, filter, ...rest) => {
+      if (filter && typeof filter === 'object') {
+        filter = Object.assign({}, filter);
+        if (Array.isArray(filter.urls)) filter.urls = filter.urls.filter(url => !/^wss?:/i.test(url));
+        if (Array.isArray(filter.types)) filter.types = filter.types.filter(type => types.has(type));
+        if (Array.isArray(filter.urls) && filter.urls.length === 0) return;
+      }
+      try { return addListener(callback, filter, ...rest); }
+      catch (e) { try { return addListener(callback, filter); } catch (e2) { console.warn('Yuri: webRequest listener not added', e2); } }
+    };
+    event.__yuriFiltered = true;
+  };
+  // Brings a namespace object up to what Chrome has.
+  const patch = (name, namespace) => {
+    for (const event of events[name] || []) step(() => fill(namespace, event, emptyEvent()));
+    if (name === 'webRequest') {
+      step(() => fill(namespace, 'ResourceType', { MAIN_FRAME: 'main_frame', SUB_FRAME: 'sub_frame', STYLESHEET: 'stylesheet', SCRIPT: 'script', IMAGE: 'image', FONT: 'font', OBJECT: 'object', XMLHTTPREQUEST: 'xmlhttprequest', PING: 'ping', CSP_REPORT: 'csp_report', MEDIA: 'media', WEBSOCKET: 'websocket', OTHER: 'other' }));
+      for (const event of events.webRequest) step(() => { filterListeners(namespace[event]); keep.push(namespace[event]); });
+    }
+    if (name === 'tabs') step(() => fill(namespace, 'TAB_ID_NONE', -1));
+    if (name === 'windows') step(() => { fill(namespace, 'WINDOW_ID_NONE', -1); fill(namespace, 'WINDOW_ID_CURRENT', -2); });
+  };
+  // WebKit's API objects are wrappers it may garbage-collect and make again when nothing
+  // holds them, and what was added to them goes with them (AdBlock lost the filled-in
+  // webNavigation.onHistoryStateUpdated that way). Holding them keeps the additions.
+  // (Replacing the global browser/chrome objects instead breaks WebKit's message replies.)
+  const keep = [];
+  for (const name of Object.keys(events)) step(() => {
+    const namespace = native[name];
+    if (!namespace) return;
+    keep.push(namespace);
+    patch(name, namespace);
+  });
+  // Whole APIs WebKit lacks.
+  const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
+  step(() => fill(native, 'idle', { IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' }, queryState: (_, cb) => done('active', cb), setDetectionInterval() {}, getAutoLockDelay: cb => done(0, cb), onStateChanged: emptyEvent() }));
+  step(() => fill(native, 'management', { getSelf: cb => done(self(), cb), getAll: cb => done([self()], cb), get: (_, cb) => done(self(), cb), onEnabled: emptyEvent(), onDisabled: emptyEvent(), onInstalled: emptyEvent(), onUninstalled: emptyEvent() }));
+  step(() => Object.defineProperty(globalThis, '__yuriCompatibilityObjects', { value: keep }));
+})();
+"""#
+}

@@ -1,0 +1,62 @@
+name: Yuri
+options:
+  bundleIdPrefix: app.yuri
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Yuri:
+    type: application
+    platform: macOS
+    sources:
+      - Yuri
+    info:
+      path: Yuri/Info.plist
+      properties:
+        CFBundleDisplayName: Yuri
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+        NSBluetoothAlwaysUsageDescription: Yuri uses Bluetooth to confirm your phone is nearby when you sign in with a passkey from your phone.
+        # Websites ask Yuri first (per site); macOS then asks once for Yuri itself.
+        NSCameraUsageDescription: Websites you allow can use your camera, for example for video calls.
+        NSMicrophoneUsageDescription: Websites you allow can use your microphone, for example for calls and voice input.
+        NSLocationUsageDescription: Websites you allow can see your location, for example to show nearby places.
+        NSLocationWhenInUseUsageDescription: Websites you allow can see your location, for example to show nearby places.
+        NSDownloadsFolderUsageDescription: Yuri saves the files you download to your Downloads folder.
+        # Web pages: System Settings lists as a default web browser only apps that open both
+        # web links (below) and HTML documents.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: HTML Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes: [public.html, public.xhtml]
+        # Web links (lets Yuri be chosen as the default web browser).
+        CFBundleURLTypes:
+          - CFBundleURLName: Web site URL
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [http, https]
+        # Private drag type for moving tabs, favorites, bookmarks and folders in the sidebar.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.yuri.sidebar-item
+            UTTypeDescription: Yuri Sidebar Item
+            UTTypeConformsTo: [public.data]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.yuri.Yuri
+        # The app icon is an Icon Composer document (Yuri/AppIcon.icon): Liquid Glass on macOS 26.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Signed with a real Developer ID: 1Password (and other companion apps) only
+        # trust browsers with a verifiable signature, installed in /Applications.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Developer ID Application"
+        DEVELOPMENT_TEAM: X3V79774F4
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Yuri/Yuri.entitlements
