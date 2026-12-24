@@ -16,8 +16,9 @@
 
 ---
 
-A native browser with vertical tabs and a lot of glass. It runs on WebKit, the engine
-already in your Mac, and is written in Swift with no third-party packages.
+A native browser with vertical tabs and a lot of glass. **Built on WebKit, the same engine as
+Safari**, so pages look and run as they do there, without another browser engine to download or
+keep in memory. Written in Swift, with no third-party packages.
 
 I made it because I wanted this exact browser, and I use it every day. It's one person's
 project, so expect a few smudges.
@@ -29,7 +30,7 @@ project, so expect a few smudges.
 - **⌘T for everything.** Open tabs, history, bookmarks and search in one place.
 - **Mini windows.** Links from other apps open in a small window for a quick look. ⌘O keeps the page.
 - **Calls that follow you.** Leave the tab and your call or video floats on top.
-- **Chrome extensions.** Installs from the Chrome Web Store. Not every extension works on WebKit.
+- **Chrome extensions, on Safari's engine.** Installs from the Chrome Web Store. Most work; not all.
 - **Translation on your Mac.** Whole pages, using Apple's on-device translation.
 - **Claude, if you want it.** [Claude Code](https://claude.com/claude-code) can work in the tabs you share, while you watch. Off until you turn it on.
 
