@@ -168,6 +168,25 @@ if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_bac
   const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
   step(() => fill(native, 'idle', { IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' }, queryState: (_, cb) => done('active', cb), setDetectionInterval() {}, getAutoLockDelay: cb => done(0, cb), onStateChanged: emptyEvent() }));
   step(() => fill(native, 'management', { getSelf: cb => done(self(), cb), getAll: cb => done([self()], cb), get: (_, cb) => done(self(), cb), onEnabled: emptyEvent(), onDisabled: emptyEvent(), onInstalled: emptyEvent(), onUninstalled: emptyEvent() }));
+  // Chrome tells an extension with the "tabs" permission every tab's address. WebKit leaves it
+  // out where the extension may not run (an empty tab, a local file, a site closed to
+  // extensions), which AdBlock's menu couldn't take ("Oops! … had trouble loading"). A blank
+  // page's address there: a page the extension can't do anything on, which is true.
+  step(() => {
+    const tabs = native.tabs, permissions = native.runtime.getManifest().permissions || [];
+    if (!tabs || !permissions.includes('tabs')) return;
+    const named = tab => { if (tab && typeof tab === 'object' && !tab.url) step(() => { tab.url = 'about:blank'; }); return tab; };
+    for (const name of ['query', 'get', 'getCurrent']) step(() => {
+      const original = tabs[name];
+      if (typeof original !== 'function') return;
+      const call = original.bind(tabs), fix = answer => Array.isArray(answer) ? answer.map(named) : named(answer);
+      tabs[name] = (...args) => {
+        const callback = args[args.length - 1];
+        if (typeof callback === 'function') return call(...args.slice(0, -1), answer => callback(fix(answer)));
+        return call(...args).then(fix);
+      };
+    });
+  });
   // "Off on this site" rules go to Yuri: WebKit takes up to 40 seconds for any change to a
   // big list (see ExtensionAllowRules). The rest go where they went.
   step(() => {
