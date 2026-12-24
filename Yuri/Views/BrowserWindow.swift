@@ -202,6 +202,9 @@ struct ContentCard: View {
                 AutomationOverlay(tab: tab)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let tab = store.selectedTab, tab.hasContent { WebStoreBar(tab: tab) }
+        }
         .permissionPrompt(for: store.selectedTab?.hasContent == true ? store.selectedTab : nil)
         .overlay(alignment: .bottomLeading) { LinkStatusBubble(tab: store.selectedTab) }
         .pageTranslation(for: store.selectedTab)

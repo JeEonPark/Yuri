@@ -100,6 +100,24 @@ final class BrowserTab: NSObject, Identifiable {
     /// A reopened tab's saved history and scroll position, restored when its web view is made.
     @ObservationIgnored var pendingInteractionState: Any?
 
+    /// The extension whose page this is: WebKit opens those only in a web view made for that
+    /// extension ("Can't open this page" in any other).
+    @ObservationIgnored private weak var extensionContext: WKWebExtensionContext?
+    /// Bumped when the tab gets another web view, so the window shows that one.
+    private var webViewGeneration = 0
+
+    private func extensionContext(of url: URL) -> WKWebExtensionContext? {
+        guard let profile else { return nil }
+        return store?.extensions.extensions(of: profile)?.context(forPage: url)
+    }
+
+    /// The extension of a page this tab waits for is running now.
+    func extensionStarted(at base: URL) {
+        guard extensionContext == nil, _webView != nil, let url = pendingURL ?? url,
+              url.scheme == "webkit-extension", url.host() == base.host() else { return }
+        load(url)
+    }
+
     /// The web view if it has been created, without creating it.
     var loadedWebView: WKWebView? { _webView }
 
@@ -119,8 +137,14 @@ final class BrowserTab: NSObject, Identifiable {
 
     /// Created lazily so restored tabs cost nothing until they are opened.
     var webView: WKWebView {
+        _ = webViewGeneration
         if let _webView { return _webView }
-        let webView = makeWebView(configuration: profile?.configuration ?? WKWebViewConfiguration())
+        let page = pendingURL ?? url
+        let context = page.flatMap { extensionContext(of: $0) }
+        extensionContext = context
+        let webView = makeWebView(configuration: context?.webViewConfiguration ?? profile?.configuration ?? WKWebViewConfiguration())
+        // The page of an extension that hasn't started yet: `extensionStarted` opens it.
+        if context == nil, page?.scheme == "webkit-extension" { return webView }
         if let pendingInteractionState {
             webView.interactionState = pendingInteractionState
             self.pendingInteractionState = nil
@@ -260,6 +284,13 @@ final class BrowserTab: NSObject, Identifiable {
         isLoadingErrorPage = false
         hasContent = true
         isTypedNavigation = typed
+        // From a site to an extension's page or back: another web view.
+        if _webView != nil, extensionContext(of: url) !== extensionContext {
+            tearDown()
+            errorPage = nil
+            pendingInteractionState = nil
+            webViewGeneration += 1
+        }
         if let _webView {
             open(url, in: _webView)
         } else {
@@ -419,7 +450,23 @@ extension BrowserTab: WKNavigationDelegate {
         return (.useCredential, credential)
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences
+    ) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
+        // Ad blockers the person turned off here (see ExtensionAllowRules).
+        if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url, let profile {
+            store?.extensions.extensions(of: profile)?.allowRules.apply(to: preferences, for: url)
+        }
+        return (await policy(for: navigationAction, in: webView), preferences)
+    }
+
+    private func policy(for navigationAction: WKNavigationAction, in webView: WKWebView) async -> WKNavigationActionPolicy {
+        // A link from an extension's page to a site: that web view is only for the extension.
+        if extensionContext != nil, navigationAction.targetFrame?.isMainFrame == true,
+           let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            DispatchQueue.main.async { self.load(url) }
+            return .cancel
+        }
         // "Download Linked File", <a download>, blob: and data: downloads.
         if navigationAction.shouldPerformDownload { return allowsDownload() ? .download : .cancel }
         // Buttons on Yuri's error page: only a click on the error page itself (a page that
@@ -571,6 +618,11 @@ extension BrowserTab: WKUIDelegate {
             return window
         }
         guard allowsPopup(for: navigationAction) else { return nil }
+        // From an extension's page to a site: an ordinary tab.
+        if extensionContext != nil, let url = navigationAction.request.url, url.scheme == "http" || url.scheme == "https" {
+            store?.newTab(url: url, after: self)
+            return nil
+        }
         // From a mini window: another mini window.
         if let mini = miniBrowser {
             return mini.openPopup(configuration: configuration, from: self)

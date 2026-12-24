@@ -30,11 +30,16 @@ struct AboutView: View {
                 .font(.system(size: 11)).italic()
                 .foregroundStyle(.tertiary)
 
+            Text("Built on WebKit, Safari's engine")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .padding(.top, 12)
+
             Text(Self.lines[line])
                 .font(.system(size: 13))
                 .id(line)
                 .transition(.opacity)
-                .padding(.top, 14)
+                .padding(.top, 6)
 
             UpdateStatus(open: open)
                 .padding(.top, 18)

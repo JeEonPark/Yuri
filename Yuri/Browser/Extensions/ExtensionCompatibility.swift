@@ -14,6 +14,9 @@ enum ExtensionCompatibility {
     static let keepAlivePage = "yuri-keep-alive.html"
     private static let keepAliveScript = "yuri-keep-alive.js"
     private static let originalKey = "yuri_original_service_worker"
+    /// In the manifest of an extension that didn't ask to talk to apps on the Mac: Yuri added
+    /// that, for the shim's own messages (see ExtensionAllowRules).
+    static let addedMessagingKey = "yuri_added_native_messaging"
 
     /// Prepares an installed extension's folder (idempotent; run before every load, so a
     /// newer shim reaches extensions installed earlier).
@@ -53,6 +56,13 @@ enum ExtensionCompatibility {
             background["scripts"] = scripts
             changed = true
         }
+        if var permissions = manifest["permissions"] as? [String], ExtensionAllowRules.isAvailable,
+           permissions.contains(where: { $0.hasPrefix("declarativeNetRequest") }), !permissions.contains("nativeMessaging") {
+            permissions.append("nativeMessaging")
+            manifest["permissions"] = permissions
+            manifest[addedMessagingKey] = true
+            changed = true
+        }
         guard changed else { return }
         manifest["background"] = background
         if let updated = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]) {
@@ -76,7 +86,9 @@ enum ExtensionCompatibility {
     })();
     """#
 
-    static let shim = #"""
+    static let shim = shimSource.replacingOccurrences(of: "YURI_ALLOW_RULES", with: ExtensionAllowRules.applicationID)
+
+    private static let shimSource = #"""
 // Fills in Chrome extension APIs WebKit doesn't have, so Chrome builds of extensions start.
 // In the background: accept Yuri's keep-alive connection (see ExtensionCompatibility).
 if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_background_page.html')) {
@@ -156,6 +168,39 @@ if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_bac
   const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
   step(() => fill(native, 'idle', { IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' }, queryState: (_, cb) => done('active', cb), setDetectionInterval() {}, getAutoLockDelay: cb => done(0, cb), onStateChanged: emptyEvent() }));
   step(() => fill(native, 'management', { getSelf: cb => done(self(), cb), getAll: cb => done([self()], cb), get: (_, cb) => done(self(), cb), onEnabled: emptyEvent(), onDisabled: emptyEvent(), onInstalled: emptyEvent(), onUninstalled: emptyEvent() }));
+  // "Off on this site" rules go to Yuri: WebKit takes up to 40 seconds for any change to a
+  // big list (see ExtensionAllowRules). The rest go where they went.
+  step(() => {
+    const rules = native.declarativeNetRequest, runtime = native.runtime;
+    if (typeof window !== 'undefined' && !location.pathname.endsWith('/_generated_background_page.html')) return;
+    if (!rules || !rules.updateDynamicRules || !runtime.sendNativeMessage) return;
+    keep.push(rules, runtime);
+    const ask = message => runtime.sendNativeMessage('YURI_ALLOW_RULES', message).then(answer => answer || {}, () => ({}));
+    const isAllow = ({ action, condition }) => action && (action.type === 'allowAllRequests'
+      || action.type === 'allow' && condition && !Object.keys(condition).length);
+    for (const kind of ['Dynamic', 'Session']) {
+      const get = rules['get' + kind + 'Rules'].bind(rules), update = rules['update' + kind + 'Rules'].bind(rules);
+      const answer = (promise, callback) => { if (typeof callback === 'function') promise.then(callback, () => callback()); return promise; };
+      rules['get' + kind + 'Rules'] = (filter, callback) => {
+        if (typeof filter === 'function') { callback = filter; filter = undefined; }
+        const wanted = filter && filter.ruleIds;
+        return answer(Promise.all([get(), ask({ kind })]).then(([theirs, ours]) =>
+          theirs.concat(ours.rules || []).filter(rule => !wanted || wanted.includes(rule.id))), callback);
+      };
+      rules['update' + kind + 'Rules'] = (options, callback) => answer((async () => {
+        const add = options.addRules || [], remove = options.removeRuleIds || [];
+        const ours = await ask({ kind, remove, add: add.filter(isAllow) });
+        const held = new Set(ours.held), dropped = new Set(ours.dropped);
+        const rest = { addRules: add.filter(rule => !held.has(rule.id)), removeRuleIds: remove.filter(id => !dropped.has(id)) };
+        // Nothing left to change: WebKit would compile everything again all the same.
+        if (rest.removeRuleIds.length) {
+          const there = new Set((await get()).map(rule => rule.id));
+          rest.removeRuleIds = rest.removeRuleIds.filter(id => there.has(id));
+        }
+        if (rest.addRules.length || rest.removeRuleIds.length) await update(rest);
+      })(), callback);
+    }
+  });
   step(() => Object.defineProperty(globalThis, '__yuriCompatibilityObjects', { value: keep }));
 })();
 """#

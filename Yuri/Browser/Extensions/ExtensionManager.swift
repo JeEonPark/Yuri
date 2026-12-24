@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import Observation
+import CryptoKit
 
 /// One installed extension as the UI sees it.
 struct InstalledExtension: Identifiable {
@@ -164,6 +165,8 @@ final class ProfileExtensions: NSObject {
     /// When each held background is let go again, by extension id.
     @ObservationIgnored private var keepAliveReleases: [String: DispatchWorkItem] = [:]
     @ObservationIgnored private let directory: URL
+    /// Sites where an ad blocker is off (see ExtensionAllowRules).
+    @ObservationIgnored let allowRules: ExtensionAllowRules
 
     struct Record: Codable {
         var id: String
@@ -185,6 +188,7 @@ final class ProfileExtensions: NSObject {
         self.profile = profile
         self.store = store
         directory = Self.directory(for: profile.id)
+        allowRules = ExtensionAllowRules(directory: directory)
         window = ProfileExtensionWindow(profile: profile, store: store)
         let configuration = WKWebExtensionController.Configuration(
             identifier: profile.usesDefaultDataStore ? Self.legacyControllerID : profile.id
@@ -365,6 +369,7 @@ final class ProfileExtensions: NSObject {
         popupAnchors[id] = nil
         keepAlivePages[id] = nil
         stopHosts(of: id)
+        allowRules.forget(id)
         try? FileManager.default.removeItem(at: directory.appending(path: id))
         saveRecords(loadRecords().filter { $0.id != id })
     }
@@ -377,7 +382,11 @@ final class ProfileExtensions: NSObject {
         // A stable identifier keeps the extension's storage between launches.
         context.uniqueIdentifier = id
         context.isInspectable = true
+        // The same address every time (WebKit makes a new one up otherwise): an extension's
+        // page left open in a tab opens again after a relaunch.
+        if let base = URL(string: "webkit-extension://\(stableHost(for: id))/") { context.baseURL = base }
         grantRequestedPermissions(to: context)
+        allowRules.extensionStarts(id)
         try controller.load(context)
         // Started once (its startup work, its blocking rules); after that WebKit stops an
         // idle background and starts it for the next event, as Chrome does. Kept running for
@@ -394,6 +403,19 @@ final class ProfileExtensions: NSObject {
         } else {
             installed.append(entry)
         }
+        // Its pages in tabs that were waiting for it (opened before it had started).
+        for tab in profile?.tabs ?? [] { tab.extensionStarted(at: context.baseURL) }
+    }
+
+    private func stableHost(for id: String) -> String {
+        let digest = Array(SHA256.hash(data: Data("\(profile?.id.uuidString ?? "")|\(id)".utf8)))
+        return digest.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }.uuidString.lowercased()
+    }
+
+    /// The running extension a page belongs to.
+    func context(forPage url: URL) -> WKWebExtensionContext? {
+        guard url.scheme == "webkit-extension" else { return nil }
+        return installed.first { $0.context.isLoaded && $0.context.baseURL.host() == url.host() }?.context
     }
 
     /// How long a background stays up after its toolbar button was used.
@@ -693,6 +715,9 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
         for extensionContext: WKWebExtensionContext,
         replyHandler: @escaping (Any?, (any Error)?) -> Void
     ) {
+        if applicationIdentifier == ExtensionAllowRules.applicationID {
+            return replyHandler(allowRules.handle(message, from: extensionContext.uniqueIdentifier), nil)
+        }
         do {
             let host = try launchHost(applicationIdentifier, for: extensionContext)
             let key = ObjectIdentifier(host)
@@ -717,7 +742,10 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
     }
 
     private func launchHost(_ name: String?, for context: WKWebExtensionContext) throws -> NativeMessagingHost {
-        guard let name else { throw NativeMessaging.NativeError.hostNotFound("(none)") }
+        // Yuri gave it this permission only to talk to Yuri.
+        guard let name, context.webExtension.manifest[ExtensionCompatibility.addedMessagingKey] == nil else {
+            throw NativeMessaging.NativeError.hostNotFound(name ?? "(none)")
+        }
         let origin = NativeMessaging.origin(for: context)
         let manifest = try NativeMessaging.manifest(named: name, origin: origin)
         return try NativeMessagingHost(manifest: manifest, origin: origin)

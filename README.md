@@ -30,7 +30,7 @@ project, so expect a few smudges.
 - **⌘T for everything.** Open tabs, history, bookmarks and search in one place.
 - **Mini windows.** Links from other apps open in a small window for a quick look. ⌘O keeps the page.
 - **Calls that follow you.** Leave the tab and your call or video floats on top.
-- **Chrome extensions, on Safari's engine.** Installs from the Chrome Web Store. Most work; not all.
+- **Chrome extensions, on Safari's engine.** Open one in the Chrome Web Store and press *Add to Yuri*. Most work; not all.
 - **Translation on your Mac.** Whole pages, using Apple's on-device translation.
 - **Claude, if you want it.** [Claude Code](https://claude.com/claude-code) can work in the tabs you share, while you watch. Off until you turn it on.
 
