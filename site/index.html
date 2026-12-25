@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Yuri, a Safari-based web browser for macOS</title>
 <meta name="description" content="A Safari-based web browser for macOS.">
-<meta name="theme-color" content="#4a6fb5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#2a4473" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#a6c3ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://yuri.devjonny.me/">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -16,10 +16,10 @@
 <meta property="og:url" content="https://yuri.devjonny.me/">
 <meta property="og:title" content="Yuri">
 <meta property="og:description" content="A Safari-based web browser for macOS.">
-<meta property="og:image" content="https://yuri.devjonny.me/img/og.png">
+<meta property="og:image" content="https://yuri.devjonny.me/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Yuri icon and name">
+<meta property="og:image:alt" content="The Yuri icon and name above a Yuri window">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
@@ -40,79 +40,98 @@
   </div>
   <p class="needs">Requires macOS 26 or later</p>
   <picture>
+    <source srcset="img/hero-m-dark.webp" width="1140" height="960" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+    <source srcset="img/hero-m-light.webp" width="1140" height="960" media="(max-width: 40rem)">
     <source srcset="img/hero-dark.webp" media="(prefers-color-scheme: dark)">
-    <img class="shot" src="img/hero-light.webp" width="2200" height="1391" alt="A Yuri window. The sidebar on the left holds favorites, a bookmark folder and open tabs. The page beside it is Wikipedia’s article on Seoul.">
+    <img class="shot" src="img/hero-light.webp" width="2400" height="1538" alt="A Yuri window with a page about a weekend in Seoul. Tabs, favorites and bookmarks are in the sidebar on the left.">
   </picture>
 </header>
 
 <main>
   <section class="features">
     <h2>Features</h2>
-    <div class="feature">
+    <div class="feature claude">
       <picture>
+        <source srcset="img/claude-m-dark.webp" width="1050" height="870" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+        <source srcset="img/claude-m-light.webp" width="1050" height="870" media="(max-width: 40rem)">
         <source srcset="img/claude-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/claude-light.webp" width="1340" height="1072" loading="lazy" alt="Claude working in a Yuri tab. The page has an orange outline, Claude’s own cursor, and a bar that says “Claude is working in this tab” with a Stop button.">
+        <img src="img/claude-light.webp" width="1500" height="1155" loading="lazy" alt="Claude has filled in a form in a Yuri tab. The page has an orange outline, Claude’s own cursor, and a bar that says “Claude is working in this tab” with a Stop button.">
       </picture>
       <div>
         <h3>Works with Claude</h3>
-        <p>Connect <a href="https://claude.com/claude-code">Claude Code</a>, and Claude can work in the tabs you share while you watch. It’s off until you turn it on.</p>
-        <p class="how">You need Claude Code installed. In Yuri, open Settings → Claude, turn on “Let Claude use Yuri”, then run the command shown there in Terminal.</p>
+        <p>Claude Code can work in the tabs you share while you watch.</p>
+        <details>
+          <summary>How to turn it on</summary>
+          <ol>
+            <li>Install <a href="https://claude.com/claude-code">Claude Code</a>.</li>
+            <li>In Yuri, open Settings → Claude and turn on “Let Claude use Yuri”. It’s off until you do.</li>
+            <li>Run the command shown there in Terminal.</li>
+          </ol>
+        </details>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature side">
       <picture>
+        <source srcset="img/side-m-dark.webp" width="940" height="880" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+        <source srcset="img/side-m-light.webp" width="940" height="880" media="(max-width: 40rem)">
         <source srcset="img/side-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/side-light.webp" width="1000" height="800" loading="lazy" alt="The Yuri sidebar: three favorites, a bookmark folder named Seoul with three pages in it, and the open tabs below.">
+        <img src="img/side-light.webp" width="1280" height="1040" loading="lazy" alt="The Yuri sidebar: three favorites, a folder of bookmarks named Seoul, and four open tabs.">
       </picture>
       <div>
-        <h3>Sidebar</h3>
-        <p>Tabs, favorites, bookmarks and folders are all in one list on the left.</p>
+        <h3>Tabs in a sidebar</h3>
+        <p>Your tabs, favorites and bookmarks are in one list.</p>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature prof">
       <picture>
         <source srcset="img/prof-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/prof-light.webp" width="1160" height="928" loading="lazy" alt="Two Yuri windows. One shows the Home profile in gray, the other the Work profile in orange, each with its own bookmarks and tabs.">
+        <img src="img/prof-light.webp" width="1240" height="940" loading="lazy" alt="Two Yuri windows: a blue one for the Personal profile and an orange one for Work, each with its own tabs and bookmarks.">
       </picture>
       <div>
         <h3>Profiles</h3>
-        <p>Keep work and personal apart. Each profile has its own sign-ins, tabs and color.</p>
+        <p>Work and personal each have their own sign-ins, tabs and color.</p>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature cmd">
       <picture>
+        <source srcset="img/cmd-m-dark.webp" width="1100" height="608" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+        <source srcset="img/cmd-m-light.webp" width="1100" height="608" media="(max-width: 40rem)">
         <source srcset="img/cmd-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/cmd-light.webp" width="1200" height="960" loading="lazy" alt="The ⌘T search box with “seoul” typed in. It lists web searches, an open tab to switch to and a page from history.">
+        <img src="img/cmd-light.webp" width="1380" height="1060" loading="lazy" alt="The ⌘T search box with “seoul” typed in, listing web searches and pages from history.">
       </picture>
       <div>
-        <h3>Search</h3>
-        <p>Press ⌘T to search the web, your open tabs, history and bookmarks.</p>
+        <h3>Search with ⌘T</h3>
+        <p>Search the web, your open tabs, history and bookmarks.</p>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature mini">
       <picture>
         <source srcset="img/mini-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/mini-light.webp" width="1280" height="1024" loading="lazy" alt="A small Yuri window showing Wikipedia’s article on Gyeongbokgung, with an Open in Yuri button at the top.">
+        <img src="img/mini-light.webp" width="1280" height="1240" loading="lazy" alt="A small Yuri window with a page about a hanok, and an Open in Yuri button at the top.">
       </picture>
       <div>
         <h3>Mini windows</h3>
-        <p>Links from other apps open in a small window. Press ⌘O to move the page into Yuri.</p>
+        <p>Links from other apps open in a small window, and ⌘O moves the page into Yuri.</p>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature ext">
       <picture>
+        <source srcset="img/ext-m-dark.webp" width="1200" height="437" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+        <source srcset="img/ext-m-light.webp" width="1200" height="437" media="(max-width: 40rem)">
         <source srcset="img/ext-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/ext-light.webp" width="1200" height="960" loading="lazy" alt="The Chrome Web Store page for uBlock Origin Lite in Yuri, with an Add to Yuri button at the bottom.">
+        <img src="img/ext-light.webp" width="1400" height="877" loading="lazy" alt="The Chrome Web Store page for uBlock Origin Lite in Yuri, with a bar that has an Add to Yuri button.">
       </picture>
       <div>
         <h3>Chrome extensions</h3>
-        <p>Add extensions from the Chrome Web Store. Most work, but not all.</p>
+        <p>Add them from the Chrome Web Store. Most work, but not all.</p>
       </div>
     </div>
-    <div class="feature">
+    <div class="feature tr">
       <picture>
+        <source srcset="img/tr-m-dark.webp" width="1100" height="552" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+        <source srcset="img/tr-m-light.webp" width="1100" height="552" media="(max-width: 40rem)">
         <source srcset="img/tr-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/tr-light.webp" width="1120" height="896" loading="lazy" alt="The Korean Wikipedia article on Seoul in Yuri, with a panel that offers to translate the page into English.">
+        <img src="img/tr-light.webp" width="1500" height="1050" loading="lazy" alt="A Korean page about Bukchon in Yuri, with a panel that offers to translate it into English.">
       </picture>
       <div>
         <h3>Translation</h3>
@@ -173,20 +192,7 @@
   <a href="https://github.com/JeEonPark/Yuri/blob/main/LICENSE">MIT license</a>
   <a href="https://devjonny.me">DevJonny</a>
   <p>Yuri isn’t affiliated with Apple, Google or Anthropic.</p>
-  <details>
-    <summary>Credits for the pages in the pictures</summary>
-    <p>Wikipedia articles, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>: <a href="https://en.wikipedia.org/wiki/Seoul">Seoul</a>, <a href="https://en.wikipedia.org/wiki/Gyeongbokgung">Gyeongbokgung</a>, <a href="https://en.wikipedia.org/wiki/Bukchon_Hanok_Village">Bukchon Hanok Village</a>, <a href="https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C" lang="ko">서울특별시</a>.</p>
-    <p>Photos in them:</p>
-    <ul>
-      <li><a href="https://commons.wikimedia.org/wiki/File:Seoul_(175734251)_(cropped).jpg">Jamsil at night</a> by Joon Kyu Park, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:%EC%A4%91%ED%99%94%EC%A0%84%EC%9D%98_%EB%82%AE.jpg">Deoksugung</a> by Eunmi Park, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:Republic_of_Korea_capitol.jpg">National Assembly</a> by Cjb8293, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:Lotte_World_day_view_2.jpg">Lotte World</a> by kallerna, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:Gwanghwamun_20240413.jpg">Gwanghwamun</a> by *Youngjin, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:%EA%B4%91%ED%99%94%EB%AC%B8_%EC%9B%94%EB%8C%80.jpg">Gyeongbokgung</a> by Seoul Tourism Archive, <a href="https://www.kogl.or.kr/info/licenseType1.do">KOGL Type 1</a></li>
-      <li><a href="https://commons.wikimedia.org/wiki/File:Bukchon_Hanok_Village_01.jpg">Bukchon Hanok Village</a> by Bgag, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
-    </ul>
-  </details>
+  <p>The pictures show the real app with example pages. Photo: <a href="https://commons.wikimedia.org/wiki/File:Bukchon_Hanok_Village_01.jpg">Bukchon Hanok Village</a> by Bgag, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
 </footer>
 </body>
 </html>
