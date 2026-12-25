@@ -90,7 +90,7 @@ enum ExtensionCompatibility {
             guard file.path.hasPrefix(root), seen.insert(file).inserted, let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
             let text = source as NSString
             func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression).location != NSNotFound }
-            if has(#"\bimportScripts\s*\(|\bskipWaiting\s*\(|\b(?:self|globalThis)\.(?:clients|registration)\b"#) { return false }
+            if has(#"\bimportScripts\s*\(|\bskipWaiting\s*\(|\b(?:self|globalThis)\.registration\b"#) { return false }
             usesDatabase = usesDatabase || has(#"\bindexedDB\b"#)
             usesKeys = usesKeys || has(#"\bsubtle\b"#)
             // The modules it's made of.
@@ -197,6 +197,16 @@ if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_bac
     if (!namespace) return;
     keep.push(namespace);
     patch(name, namespace);
+  });
+  // A worker moved to a background page (see keepsKeys) still finds the extension's open pages
+  // the way a worker does: 1Password asks whether its popup is on show.
+  if (typeof window !== 'undefined' && location.pathname.endsWith('/_generated_background_page.html')) step(() => {
+    const client = view => ({ id: view.location.href, type: 'window', frameType: 'top-level', url: view.location.href,
+      visibilityState: view.document.visibilityState, focused: view.document.hasFocus(),
+      postMessage: (...args) => view.postMessage(...args), focus: async () => { view.focus(); } });
+    const views = () => native.extension.getViews().filter(view => view !== window).map(client);
+    fill(globalThis, 'clients', { claim: async () => {}, matchAll: async options => options && options.type && !['window', 'all'].includes(options.type) ? [] : views(),
+      get: async id => views().find(view => view.id === id), openWindow: async url => { await native.tabs.create({ url }); return null; } });
   });
   // Whole APIs WebKit lacks.
   const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
