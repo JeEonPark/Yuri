@@ -44,7 +44,7 @@ struct WelcomeView: View {
             case .tabs: "Press ⌘T to search, open a site or find a tab."
             case .claude: "Ask in Claude Code. It reads, clicks and types in the page while you watch."
             case .connect: "Claude is off until you turn it on."
-            case .share: "Click the ✦ next to a tab to share it. Claude sees only shared tabs and the ones it opens itself. Press Stop at any time."
+            case .share: "Click the ✦ next to a tab to share it. Press Stop at any time."
             case .links: "When Yuri is your default browser, links from other apps open in a small window. ⌘O moves the page into Yuri."
             }
         }
@@ -166,9 +166,10 @@ struct WelcomeView: View {
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.15), value: access.isEnabled)
         case .share:
-            note(access.isEnabled
-                 ? "Private windows are never shared."
-                 : "The ✦ appears when Claude is turned on. Private windows are never shared.")
+            note((access.isEnabled ? "" : "The ✦ appears when Claude is turned on. ")
+                 + "Claude also sees your bookmarks. Private windows are never shared. Don't share a tab where you'll fill in a password.")
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 540)
         case .links:
             card {
                 DefaultBrowserRow()
