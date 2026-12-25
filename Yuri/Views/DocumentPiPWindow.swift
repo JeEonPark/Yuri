@@ -220,8 +220,9 @@ final class DocumentPiPWindow: NSObject, NSWindowDelegate, WKUIDelegate, WKNavig
         return false
     }
 
+    /// Kept by site, so never for a private window's page.
     private func rememberFrame(of panel: NSPanel) {
-        guard !host.isEmpty else { return }
+        guard !host.isEmpty, webView?.configuration.websiteDataStore.isPersistent == true else { return }
         var frames = UserDefaults.standard.dictionary(forKey: framesKey) ?? [:]
         frames[host] = NSStringFromRect(panel.frame)
         UserDefaults.standard.set(frames, forKey: framesKey)
