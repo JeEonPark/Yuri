@@ -106,6 +106,8 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored private var ownNavigation: WKNavigation?
     /// The current navigation opens the bookmark's own page; its result is the landing URL.
     @ObservationIgnored var isLoadingBookmarkPage = false
+    /// The site's agent changed for the page on its way in (see `setSiteUserAgent`).
+    @ObservationIgnored fileprivate var changedUserAgent = false
     /// A reopened tab's saved history and scroll position, restored when its web view is made.
     @ObservationIgnored var pendingInteractionState: Any?
 
@@ -567,10 +569,7 @@ extension BrowserTab: WKNavigationDelegate {
             }
             return .cancel
         }
-        if let request = requestWithSiteUserAgent(for: navigationAction, in: webView) {
-            DispatchQueue.main.async { webView.load(request) }
-            return .cancel
-        }
+        setSiteUserAgent(for: navigationAction, in: webView)
         if let request = requestWithProfileLanguages(for: navigationAction, in: webView) {
             DispatchQueue.main.async { webView.load(request) }
             return .cancel
@@ -634,6 +633,7 @@ extension BrowserTab: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         ownNavigation = nil
+        repeatSiteUserAgent(in: webView)
         SignInGuard.shared.didCommit(self)
         markPaintedAfterCommit(webView)
         // The error page's own load keeps the error; any other page replaces it.
@@ -1157,29 +1157,27 @@ extension BrowserTab {
         return googleEditorPaths.contains { path.hasPrefix($0) } ? googleEditorsAgent : ""
     }
 
-    /// The page's agent is set before it loads: a top-level page whose site needs another
-    /// agent than the web view has is loaded again with it (GETs only; going back and forward
-    /// just switches the agent).
-    fileprivate func requestWithSiteUserAgent(for action: WKNavigationAction, in webView: WKWebView) -> URLRequest? {
+    /// The page's agent is set before it loads. The navigation being decided already goes out
+    /// with it (measured: links, typed addresses, redirects, pages' own), so nothing is loaded
+    /// again for it: that made a link look typed (Sec-Fetch-Site said "none").
+    fileprivate func setSiteUserAgent(for action: WKNavigationAction, in webView: WKWebView) {
         guard action.targetFrame?.isMainFrame == true, let url = action.request.url,
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
         let wanted = Self.userAgentOverride(for: url)
-        guard webView.customUserAgent != wanted else { return nil }
+        guard webView.customUserAgent != wanted else { return }
         webView.customUserAgent = wanted
-        // A pop-up isn't loaded again (it would lose its opener; see requestWithProfileLanguages).
-        guard !isPopup, action.navigationType != .backForward, !action.shouldPerformDownload,
-              (action.request.httpMethod ?? "GET").uppercased() == "GET" else { return nil }
-        // A page's own redirect (location.replace, meta refresh) isn't loaded again: that would
-        // leave the redirecting page in the history (Back would bounce forward). The agent is
-        // set for what comes next.
-        if action.navigationType == .other, webView.backForwardList.currentItem != nil, !Self.isServerRedirect(action) {
-            return nil
-        }
-        var request = action.request
-        if let acceptLanguage = profile?.acceptLanguage {
-            request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        }
-        return request
+        changedUserAgent = true
+    }
+
+    /// Going back or forward can bring back a page WebKit kept in another process, which
+    /// missed the change above and still has the agent of the page left then: told again.
+    fileprivate func repeatSiteUserAgent(in webView: WKWebView) {
+        guard changedUserAgent else { return }
+        changedUserAgent = false
+        let agent = webView.customUserAgent
+        // The same value twice isn't passed on.
+        webView.customUserAgent = agent?.isEmpty == false ? "" : Self.googleEditorsAgent
+        webView.customUserAgent = agent
     }
 }
 
