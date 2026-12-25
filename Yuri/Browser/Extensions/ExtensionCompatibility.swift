@@ -49,6 +49,13 @@ enum ExtensionCompatibility {
                 changed = true
             }
         }
+        // A worker that may keep encryption keys runs as a page instead (see `keepsKeys`).
+        if background["scripts"] == nil, background["preferred_environment"] == nil,
+           let worker = manifest[originalKey] as? String ?? background["service_worker"] as? String, keepsKeys(worker, in: folder) {
+            background["scripts"] = [worker]
+            background["preferred_environment"] = ["document"]
+            changed = true
+        }
         // A background page made of scripts (also when listed beside a service worker,
         // where WebKit may run the scripts): the shim goes first.
         if var scripts = background["scripts"] as? [String], scripts.first != shimName {
@@ -68,6 +75,33 @@ enum ExtensionCompatibility {
         if let updated = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]) {
             try? updated.write(to: manifestURL, options: .atomic)
         }
+    }
+
+    /// Whether a service worker may store CryptoKeys in IndexedDB. WebKit runs an extension's
+    /// worker on its process's main thread; to store or read such a key the worker waits for
+    /// that same thread, and the whole extension stops for good. A background page doesn't
+    /// have the problem (and uses the same storage). Only workers that name both APIs, and
+    /// nothing a page lacks, are moved.
+    private static func keepsKeys(_ worker: String, in folder: URL) -> Bool {
+        let root = folder.standardizedFileURL.path + "/"
+        var waiting = [folder.appending(path: worker).standardizedFileURL], seen = Set<URL>()
+        var usesDatabase = false, usesKeys = false
+        while let file = waiting.popLast() {
+            guard file.path.hasPrefix(root), seen.insert(file).inserted, let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let text = source as NSString
+            func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression).location != NSNotFound }
+            if has(#"\bimportScripts\s*\(|\bskipWaiting\s*\(|\b(?:self|globalThis)\.registration\b"#) { return false }
+            usesDatabase = usesDatabase || has(#"\bindexedDB\b"#)
+            usesKeys = usesKeys || has(#"\bsubtle\b"#)
+            // The modules it's made of.
+            guard let imports = try? NSRegularExpression(pattern: #"\b(?:from|import)\s*\(?\s*["'](\.{0,2}/[^"']+)["']"#) else { continue }
+            for match in imports.matches(in: source, range: NSRange(location: 0, length: text.length)) {
+                let path = text.substring(with: match.range(at: 1))
+                waiting.append((path.hasPrefix("/") ? folder.appending(path: String(path.dropFirst()))
+                    : file.deletingLastPathComponent().appending(path: path)).standardizedFileURL)
+            }
+        }
+        return usesDatabase && usesKeys
     }
 
     /// WebKit stops an idle extension background after about 30 seconds and starts it again
@@ -163,6 +197,16 @@ if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_bac
     if (!namespace) return;
     keep.push(namespace);
     patch(name, namespace);
+  });
+  // A worker moved to a background page (see keepsKeys) still finds the extension's open pages
+  // the way a worker does: 1Password asks whether its popup is on show.
+  if (typeof window !== 'undefined' && location.pathname.endsWith('/_generated_background_page.html')) step(() => {
+    const client = view => ({ id: view.location.href, type: 'window', frameType: 'top-level', url: view.location.href,
+      visibilityState: view.document.visibilityState, focused: view.document.hasFocus(),
+      postMessage: (...args) => view.postMessage(...args), focus: async () => { view.focus(); } });
+    const views = () => native.extension.getViews().filter(view => view !== window).map(client);
+    fill(globalThis, 'clients', { claim: async () => {}, matchAll: async options => options && options.type && !['window', 'all'].includes(options.type) ? [] : views(),
+      get: async id => views().find(view => view.id === id), openWindow: async url => { await native.tabs.create({ url }); return null; } });
   });
   // Whole APIs WebKit lacks.
   const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
