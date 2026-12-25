@@ -162,7 +162,7 @@ private struct UpdateStatus: View {
                 case .ready(let release):
                     Button("Restart to Get \(release.version)") { updater.restart() }
                         .buttonStyle(.borderedProminent)
-                case .failed(let message):
+                case .failed(let message), .downloadFailed(_, let message):
                     note(message)
                     Button("Open Downloads Page") { open(AppInfo.releases) }
                 }
@@ -185,6 +185,7 @@ private struct UpdateStatus: View {
 /// In the sidebar while there's an update: get it, watch it, restart.
 struct UpdateRow: View {
     private let updater = Updater.shared
+    @Environment(\.openWindow) private var openWindow
     @State private var isHovering = false
 
     var body: some View {
@@ -213,6 +214,8 @@ struct UpdateRow: View {
         switch updater.state {
         case .available: updater.downloadUpdate()
         case .ready: updater.restart()
+        // The whole reason, and where to get it by hand. Closing it offers the update again.
+        case .downloadFailed: openWindow(id: AboutView.windowID)
         default: break
         }
     }
@@ -221,12 +224,16 @@ struct UpdateRow: View {
         if case .downloading(_, let progress) = updater.state {
             ProgressView(value: progress).progressViewStyle(.circular).controlSize(.mini)
         } else {
-            Image(systemName: isReady ? "arrow.clockwise" : "arrow.down").font(.system(size: 12, weight: .semibold))
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
         }
     }
 
-    private var isReady: Bool {
-        if case .ready = updater.state { true } else { false }
+    private var symbol: String {
+        switch updater.state {
+        case .ready: "arrow.clockwise"
+        case .downloadFailed: "exclamationmark.triangle"
+        default: "arrow.down"
+        }
     }
 
     private var title: String {
@@ -234,6 +241,7 @@ struct UpdateRow: View {
         case .available(let release): "Yuri \(release.version) is here"
         case .downloading: "Getting the update…"
         case .ready: "Restart to update"
+        case .downloadFailed: "The update didn't work"
         default: ""
         }
     }
@@ -242,6 +250,7 @@ struct UpdateRow: View {
         switch updater.state {
         case .available(let release): "Download Yuri \(release.version)"
         case .ready: "Quits and opens again with your tabs"
+        case .downloadFailed(_, let message): message
         default: ""
         }
     }

@@ -16,7 +16,7 @@ import Security
 final class Updater {
     static let shared = Updater()
 
-    struct Release: Equatable {
+    struct Release: Codable, Equatable {
         let version: String
         let notes: String
         let page: URL
@@ -31,6 +31,8 @@ final class Updater {
         case downloading(Release, progress: Double)
         case ready(Release)
         case failed(String)
+        /// Getting it didn't work; the release is still there to try again.
+        case downloadFailed(Release, String)
     }
 
     private(set) var state: State = .idle
@@ -38,6 +40,8 @@ final class Updater {
     private enum Keys {
         static let automatic = "ChecksForUpdates"
         static let lastCheck = "LastUpdateCheck"
+        /// The newer release the last check found: Yuri can quit before the person gets it.
+        static let found = "FoundUpdate"
     }
 
     var checksAutomatically: Bool {
@@ -47,7 +51,7 @@ final class Updater {
     /// Something for the person to act on (shown in the sidebar).
     var hasNews: Bool {
         switch state {
-        case .available, .downloading, .ready: true
+        case .available, .downloading, .ready, .downloadFailed: true
         default: false
         }
     }
@@ -83,6 +87,7 @@ final class Updater {
         #if !DEBUG
         guard canUpdate, timer == nil else { return }
         try? FileManager.default.removeItem(at: Self.folder)
+        restoreFound()
         timer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
             MainActor.assumeIsolated { Updater.shared.checkIfDue() }
         }
@@ -91,6 +96,15 @@ final class Updater {
             checkIfDue()
         }
         #endif
+    }
+
+    /// An update found before Yuri last quit is offered again, without asking GitHub.
+    private func restoreFound() {
+        guard checksAutomatically, state == .idle,
+              let data = UserDefaults.standard.data(forKey: Keys.found),
+              let release = try? JSONDecoder().decode(Release.self, from: data),
+              UpdateCheck.isNewer(release.version, than: currentVersion) else { return }
+        state = .available(release)
     }
 
     private func checkIfDue() {
@@ -111,12 +125,15 @@ final class Updater {
         }
         let before = state
         state = .checking
+        // Counts even if it fails: once a day, not every hour until GitHub answers.
+        UserDefaults.standard.set(Date(), forKey: Keys.lastCheck)
         do {
             let release = try await latestRelease()
-            UserDefaults.standard.set(Date(), forKey: Keys.lastCheck)
             if let release, UpdateCheck.isNewer(release.version, than: currentVersion) {
+                UserDefaults.standard.set(try? JSONEncoder().encode(release), forKey: Keys.found)
                 state = .available(release)
             } else {
+                UserDefaults.standard.removeObject(forKey: Keys.found)
                 state = quietly ? .idle : .upToDate
             }
         } catch {
@@ -155,6 +172,7 @@ final class Updater {
     func dismissAnswer() {
         switch state {
         case .upToDate, .failed: state = .idle
+        case .downloadFailed(let release, _): state = .available(release)
         default: break
         }
     }
@@ -167,7 +185,7 @@ final class Updater {
         guard case .available(let release) = state else { return }
         guard FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path),
               FileManager.default.isWritableFile(atPath: app.path) else {
-            state = .failed("Yuri can't replace itself here. Move it to the Applications folder and open it again.")
+            state = .downloadFailed(release, "Yuri can't replace itself here. Move it to the Applications folder and open it again.")
             return
         }
         state = .downloading(release, progress: 0)
@@ -176,14 +194,17 @@ final class Updater {
                 let zip = try await fetch(release)
                 let requirement = try UpdateCheck.requirement(of: app)
                 let staged = try await UpdateCheck.unpack(zip, version: release.version, newerThan: currentVersion, requirement: requirement)
+                // Unpacking doesn't stop when it's cancelled.
+                try Task.checkCancellation()
                 self.staged = staged
                 state = .ready(release)
-            } catch is CancellationError {
-                state = .available(release)
-            } catch let error as UpdateCheck.Failure {
-                state = .failed(error.message)
             } catch {
-                state = Task.isCancelled ? .available(release) : .failed("The download didn't finish. Try again in a bit.")
+                if Task.isCancelled {
+                    try? FileManager.default.removeItem(at: Self.folder)
+                    state = .available(release)
+                } else {
+                    state = .downloadFailed(release, (error as? UpdateCheck.Failure)?.message ?? "The download didn't finish. Try again in a bit.")
+                }
             }
         }
     }
