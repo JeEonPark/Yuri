@@ -150,6 +150,11 @@ final class PageShortcutBridge: NSObject, WKScriptMessageHandler {
             if mini.tab?.loadedWebView === message.webView { mini.perform(shortcut) }
             return
         }
+        // Claude's, in a tab the person isn't looking at: for that tab, not the one on show.
+        if let webView = message.webView, AutomationStage.contains(webView.window) {
+            if let tab = BrowserTab.owner(of: webView) { (tab.store ?? store)?.performOffScreen(shortcut, tab: tab) }
+            return
+        }
         // The window the page is in (every window's pages report here).
         guard let store = BrowserStore.store(for: message.webView?.window) ?? store,
               // Only the tab being looked at acts on keys.

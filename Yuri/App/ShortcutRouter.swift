@@ -60,10 +60,14 @@ enum ShortcutRouter {
     /// run them again: ⌘G two matches on, ⌘+ two zoom steps, ⌘D bookmarked and unbookmarked.
     private static weak var pageShortcutEvent: NSEvent?
 
+    static func isPageShortcut(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        return PageShortcut(event: flags, keyCode: keyCode(of: event)) != nil
+    }
+
     /// True when `event` is that second pass (the caller drops it).
     static func isPageShortcutEcho(_ event: NSEvent, in window: NSWindow) -> Bool {
-        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        guard PageShortcut(event: flags, keyCode: keyCode(of: event)) != nil, pageHasFocus(in: window) else { return false }
+        guard isPageShortcut(event), pageHasFocus(in: window) else { return false }
         if event === pageShortcutEvent {
             pageShortcutEvent = nil
             return true

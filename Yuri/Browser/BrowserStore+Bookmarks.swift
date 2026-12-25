@@ -75,9 +75,13 @@ extension BrowserStore {
 
     /// ⌘D: bookmarks the current tab, or turns a bookmark's tab back into a plain tab.
     func toggleBookmarkForSelectedTab() {
-        guard let tab = selectedTab, tab.hasContent else { return }
+        if let selectedTab { toggleBookmark(for: selectedTab) }
+    }
+
+    func toggleBookmark(for tab: BrowserTab) {
+        guard tab.hasContent else { return }
         if let bookmarkID = tab.bookmarkID {
-            unpin(bookmarkID, in: activeProfile)
+            unpin(bookmarkID, in: tab.profile ?? activeProfile)
         } else {
             pin(tab, to: .root)
         }
