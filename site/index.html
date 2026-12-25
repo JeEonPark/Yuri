@@ -6,8 +6,6 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Yuri, a Safari-based web browser for macOS</title>
 <meta name="description" content="A Safari-based web browser for macOS.">
-<meta name="theme-color" content="#a6c3ff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://yuri.devjonny.me/">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -39,12 +37,23 @@
     <a class="button" href="https://github.com/JeEonPark/Yuri">GitHub</a>
   </div>
   <p class="needs">Requires macOS 26 or later</p>
-  <picture>
-    <source srcset="img/hero-m-dark.webp" width="1140" height="960" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
-    <source srcset="img/hero-m-light.webp" width="1140" height="960" media="(max-width: 40rem)">
-    <source srcset="img/hero-dark.webp" media="(prefers-color-scheme: dark)">
-    <img class="shot" src="img/hero-light.webp" width="2400" height="1538" alt="A Yuri window with a page about a weekend in Seoul. Tabs, favorites and bookmarks are in the sidebar on the left.">
-  </picture>
+  <!-- site.js shows this. It only changes the picture and the light: each color has its own pictures of the app, with that color set in Yuri. -->
+  <div class="colors" role="radiogroup" aria-labelledby="colors-label" hidden>
+    <span id="colors-label">Try a color</span>
+    <input type="radio" name="color" value="blue" aria-label="Blue" autocomplete="off" checked>
+    <input type="radio" name="color" value="mint" aria-label="Mint" autocomplete="off">
+    <input type="radio" name="color" value="yellow" aria-label="Yellow" autocomplete="off">
+    <input type="radio" name="color" value="orange" aria-label="Orange" autocomplete="off">
+    <input type="radio" name="color" value="pink" aria-label="Pink" autocomplete="off">
+  </div>
+  <div class="stage">
+    <picture>
+      <source srcset="img/hero-blue-m-dark.webp" width="1140" height="960" media="(max-width: 40rem) and (prefers-color-scheme: dark)">
+      <source srcset="img/hero-blue-m-light.webp" width="1140" height="960" media="(max-width: 40rem)">
+      <source srcset="img/hero-blue-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="img/hero-blue-light.webp" width="2200" height="1410" alt="A Yuri window with a page about a weekend in Seoul. Tabs, favorites and bookmarks are in the sidebar on the left.">
+    </picture>
+  </div>
 </header>
 
 <main>
