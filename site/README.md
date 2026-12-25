@@ -20,6 +20,6 @@ const DOWNLOAD_READY = true;
 
 The button then links to <https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg>, and the note about there being no download goes away.
 
-## Screenshots
+## Pictures
 
-`img/yuri-light.webp` and `img/yuri-dark.webp` are the real app, taken on a plain background. That background is `--page` in `style.css`; keep them the same so the picture's edges don't show.
+They show the real app, on a plain background, in light and dark. The background of `hero-*.webp` is `--page` in `style.css`; keep them the same so the picture's edges don't show. New pictures need their page and photo credits in the footer.

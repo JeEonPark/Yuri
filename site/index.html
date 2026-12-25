@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Yuri</title>
-<meta name="description" content="A web browser for macOS, built on WebKit.">
+<title>Yuri, a Safari-based web browser for macOS</title>
+<meta name="description" content="A Safari-based web browser for macOS.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f2126" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://yuri.devjonny.me/">
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="Yuri">
 <meta property="og:url" content="https://yuri.devjonny.me/">
 <meta property="og:title" content="Yuri">
-<meta property="og:description" content="A web browser for macOS, built on WebKit.">
+<meta property="og:description" content="A Safari-based web browser for macOS.">
 <meta property="og:image" content="https://yuri.devjonny.me/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -30,7 +30,7 @@
 <header>
   <img class="icon" src="img/icon.png" width="96" height="96" alt="">
   <h1>Yuri</h1>
-  <p class="what">A web browser for macOS, built on WebKit.</p>
+  <p class="what">A Safari-based web browser for macOS.</p>
   <div class="get">
     <!-- site.js makes this a link when DOWNLOAD_READY is true in config.js. -->
     <a id="download" role="link" aria-disabled="true">Download coming soon</a>
@@ -41,35 +41,86 @@
 
 <main>
   <picture>
-    <source srcset="img/yuri-dark.webp" media="(prefers-color-scheme: dark)">
-    <img class="shot" src="img/yuri-light.webp" width="2040" height="1290" alt="A Yuri window. The sidebar on the left holds favorites, a bookmark folder and open tabs. The page beside it is Wikipedia’s article on Tokyo.">
+    <source srcset="img/hero-dark.webp" media="(prefers-color-scheme: dark)">
+    <img class="shot" src="img/hero-light.webp" width="2040" height="1290" alt="A Yuri window. The sidebar on the left holds favorites, a bookmark folder and open tabs. The page beside it is Wikipedia’s article on Seoul.">
   </picture>
 
-  <section>
+  <section class="features">
     <h2>Features</h2>
-    <ul>
-      <li>Tabs, favorites, folders and bookmarks together in a sidebar</li>
-      <li>Profiles with their own sign-ins and tabs</li>
-      <li>Open tabs, history, bookmarks and web search from ⌘T</li>
-      <li>A small window for links opened from other apps</li>
-      <li>Calls and videos that stay on screen when you leave their tab</li>
-      <li>Extensions from the Chrome Web Store. Most work, but not all.</li>
-      <li>Page translation on your Mac, using Apple’s translation</li>
-      <li><a href="https://claude.com/claude-code">Claude Code</a> can use the tabs you share with it. This is off until you turn it on.</li>
-    </ul>
+    <div class="feature">
+      <picture>
+        <source srcset="img/side-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/side-light.webp" width="1040" height="832" loading="lazy" alt="The Yuri sidebar: three favorites, a bookmark folder named Seoul with three pages in it, and the open tabs below.">
+      </picture>
+      <div>
+        <h3>Sidebar</h3>
+        <p>Tabs, favorites, bookmarks and folders are all in one list on the left.</p>
+      </div>
+    </div>
+    <div class="feature">
+      <picture>
+        <source srcset="img/prof-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/prof-light.webp" width="1200" height="960" loading="lazy" alt="Two Yuri windows. One shows the Home profile in gray, the other the Work profile in orange, each with its own bookmarks and tabs.">
+      </picture>
+      <div>
+        <h3>Profiles</h3>
+        <p>Keep work and personal apart. Each profile has its own sign-ins, tabs and color.</p>
+      </div>
+    </div>
+    <div class="feature">
+      <picture>
+        <source srcset="img/cmd-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/cmd-light.webp" width="1120" height="896" loading="lazy" alt="The ⌘T search box with “seoul” typed in. It lists web searches, an open tab to switch to and a page from history.">
+      </picture>
+      <div>
+        <h3>Search</h3>
+        <p>Press ⌘T to search the web, your open tabs, history and bookmarks.</p>
+      </div>
+    </div>
+    <div class="feature">
+      <picture>
+        <source srcset="img/mini-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/mini-light.webp" width="1200" height="960" loading="lazy" alt="A small Yuri window showing Wikipedia’s article on Gyeongbokgung, with an Open in Yuri button at the top.">
+      </picture>
+      <div>
+        <h3>Mini windows</h3>
+        <p>Links from other apps open in a small window. Press ⌘O to move the page into Yuri.</p>
+      </div>
+    </div>
+    <div class="feature">
+      <picture>
+        <source srcset="img/ext-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/ext-light.webp" width="1200" height="960" loading="lazy" alt="The Chrome Web Store page for uBlock Origin Lite in Yuri, with an Add to Yuri button at the bottom.">
+      </picture>
+      <div>
+        <h3>Chrome extensions</h3>
+        <p>Add extensions from the Chrome Web Store. Most work, but not all.</p>
+      </div>
+    </div>
+    <div class="feature">
+      <picture>
+        <source srcset="img/tr-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/tr-light.webp" width="1200" height="960" loading="lazy" alt="The Korean Wikipedia article on Seoul in Yuri, with a panel that offers to translate the page into English.">
+      </picture>
+      <div>
+        <h3>Translation</h3>
+        <p>Translate whole pages with Apple’s translation, on your Mac.</p>
+      </div>
+    </div>
+    <p>Calls and videos also stay on screen when you leave their tab. <a href="https://claude.com/claude-code">Claude Code</a> can use the tabs you share with it, which is off until you turn it on.</p>
   </section>
 
-  <section>
+  <section class="text">
     <h2>Install</h2>
     <div>
       <p id="soon">There’s no download yet. Until then, you can <a href="https://github.com/JeEonPark/Yuri#build-it-yourself">build it from source</a>.</p>
       <p>To install, open Yuri.dmg and drag Yuri to the Applications folder.</p>
       <p>Yuri checks for a new version once a day and downloads it only if you say yes. Copies built from source don’t update themselves.</p>
-      <p>Some features use parts of WebKit that aren’t public API, so a macOS update can break them.</p>
+      <p>Yuri is built on WebKit, the engine Safari uses. Some features use parts of it that aren’t public API, so a macOS update can break them.</p>
     </div>
   </section>
 
-  <section>
+  <section class="text">
     <h2>Privacy</h2>
     <div>
       <p>Yuri has no account, no analytics and no server of its own. Besides the pages you visit, it connects to:</p>
@@ -88,7 +139,22 @@
 <footer>
   <a href="https://github.com/JeEonPark/Yuri/blob/main/LICENSE">MIT license</a>
   <a href="https://devjonny.me">DevJonny</a>
-  <p>Yuri isn’t affiliated with Apple, Google or Anthropic. The page in the screenshot is <a href="https://en.wikipedia.org/wiki/Tokyo">Tokyo</a> on Wikipedia, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+  <p>Yuri isn’t affiliated with Apple, Google or Anthropic.</p>
+  <details>
+    <summary>Credits for the pages in the pictures</summary>
+    <p>Wikipedia articles, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>: <a href="https://en.wikipedia.org/wiki/Seoul">Seoul</a>, <a href="https://en.wikipedia.org/wiki/Gyeongbokgung">Gyeongbokgung</a>, <a href="https://en.wikipedia.org/wiki/Bukchon_Hanok_Village">Bukchon Hanok Village</a>, <a href="https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C" lang="ko">서울특별시</a>.</p>
+    <p>Photos in them:</p>
+    <ul>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Seoul_(175734251)_(cropped).jpg">Jamsil at night</a> by Joon Kyu Park, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:%EC%A4%91%ED%99%94%EC%A0%84%EC%9D%98_%EB%82%AE.jpg">Deoksugung</a> by Eunmi Park, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Republic_of_Korea_capitol.jpg">National Assembly</a> by Cjb8293, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Lotte_World_day_view_2.jpg">Lotte World</a> by kallerna, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Gwanghwamun_20240413.jpg">Gwanghwamun</a> by *Youngjin, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:%EA%B4%91%ED%99%94%EB%AC%B8_%EC%9B%94%EB%8C%80.jpg">Gyeongbokgung</a> by Seoul Tourism Archive, <a href="https://www.kogl.or.kr/info/licenseType1.do">KOGL Type 1</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:%EA%B2%BD%EB%B3%B5%EA%B6%81_%EA%B4%91%ED%99%94%EB%AC%B8_(cropped).jpg">Gwanghwamun, in the translation picture</a> by Eunmi Park, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Bukchon_Hanok_Village_01.jpg">Bukchon Hanok Village</a> by Bgag, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
+    </ul>
+  </details>
 </footer>
 </body>
 </html>

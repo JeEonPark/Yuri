@@ -47,18 +47,34 @@ h1 { font-size: 2.25rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.
 /* The window is 1200 of the picture's 1360 points: it lines up with the text, its shadow hangs out. */
 .shot { display: block; width: calc(100% * 1360 / 1200); max-width: none; height: auto; margin: 0 calc(100% * -80 / 1200); -webkit-mask: linear-gradient(#000 95%, transparent); mask: linear-gradient(#000 95%, transparent); }
 
-section { display: grid; grid-template-columns: 11rem minmax(0, 40rem); margin-top: 3.5rem; }
-picture + section { margin-top: 2rem; }
-h2 { font-size: 1.0625rem; line-height: 1.6; font-weight: 700; }
+h2 { font-size: 1.5rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.25rem; line-height: 1.4; font-weight: 650; }
+
+.features { margin-top: 2rem; }
+.feature { display: grid; grid-template-columns: 7fr 5fr; align-items: center; gap: 4rem; margin-top: 4rem; }
+h2 + .feature { margin-top: 1.5rem; }
+.feature img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.feature p { margin-top: 0.35rem; max-width: 24rem; }
+/* Every other row: words left, picture right. The picture comes first in the page either way. */
+.feature:nth-of-type(even) { grid-template-columns: 5fr 7fr; }
+.feature:nth-of-type(even) picture { order: 1; }
+.features > p { max-width: 40rem; margin-top: 4rem; }
+
+.text { max-width: 40rem; margin-top: 4rem; }
+.text h2 { margin-bottom: 0.75rem; }
 ul { padding-left: 1.1rem; }
 li + li { margin-top: 0.35rem; }
-section p + p, section ul + p, section p + ul { margin-top: 1rem; }
+.text p + p, .text ul + p, .text p + ul { margin-top: 1rem; }
 
 footer { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 5rem; padding-bottom: 3rem; font-size: 0.9375rem; color: var(--quiet); }
-footer p { flex-basis: 100%; }
+footer > p, details { flex-basis: 100%; }
+summary { width: fit-content; cursor: pointer; }
+details > * + * { margin-top: 0.5rem; }
 
 @media (max-width: 44rem) {
   header { padding-top: 2.5rem; }
   .shot { margin-top: 1rem; }
-  section { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 2.5rem; }
+  .feature, .feature:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 2.5rem; }
+  .feature:nth-of-type(even) picture { order: 0; }
+  .features > p, .text { margin-top: 3rem; }
 }
