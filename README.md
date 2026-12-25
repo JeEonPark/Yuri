@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  Download coming soon · <a href="#build-it-yourself"><strong>Build it yourself</strong></a>
+  <a href="https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg"><strong>Download</strong></a> · <a href="#build-it-yourself">Build it yourself</a>
   · macOS 26 or later
 </p>
 
@@ -36,7 +36,11 @@ project, so expect a few smudges.
 
 ## Install
 
-The first download is on its way. Until then, [build it yourself](#build-it-yourself).
+1. Download [Yuri.dmg](https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg) and open it.
+2. Drag Yuri to Applications, and open it from there.
+
+Once a day Yuri asks GitHub if there's a new version. Nothing is downloaded until you say so, and
+you can turn it off in Settings → General.
 
 ## Privacy
 

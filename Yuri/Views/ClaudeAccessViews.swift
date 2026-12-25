@@ -159,7 +159,7 @@ struct ClaudeSettings: View {
 
             Section {
                 Label {
-                    Text("Claude sees only the tabs you share with it and the tabs it opens itself.")
+                    Text("Claude sees the tabs you share, the tabs it opens, and your bookmarks. Tabs it opens use your sign-ins.")
                 } icon: {
                     Image(systemName: "sparkle").foregroundStyle(Color.claude)
                 }
@@ -168,7 +168,7 @@ struct ClaudeSettings: View {
             } header: {
                 Text("Sharing Tabs")
             } footer: {
-                Text("Claude isn't told about other tabs, and can't read, screenshot or use them. Sharing a bookmark's or favorite's tab shares the bookmark, so it stays shared whenever it's opened. Tabs Claude's actions open are shared too; tabs you open yourself (⌘T, your own clicks) never are. Private windows are never shared.")
+                Text("Claude isn't told about other tabs, and can't read, screenshot or use them. Sharing a bookmark's or favorite's tab shares the bookmark, so it stays shared whenever it's opened. Tabs Claude's actions open are shared too; tabs you open yourself (⌘T, your own clicks) never are. Private windows and files from your Mac are never shared. Don't share a tab where you'll fill in a password. Turning Claude off unshares every tab.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
