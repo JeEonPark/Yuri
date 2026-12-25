@@ -57,6 +57,6 @@ targets:
         # trust browsers with a verifiable signature, installed in /Applications.
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Developer ID Application"
-        DEVELOPMENT_TEAM: X3V79774F4
+        DEVELOPMENT_TEAM: YL7XRYMG28
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: Yuri/Yuri.entitlements
