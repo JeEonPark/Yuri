@@ -13,6 +13,10 @@ final class AutomationState {
     /// After Stop, calls keep failing until Claude has been quiet this long (its turn ended);
     /// the next request the user makes works again.
     static let stopQuietPeriod: TimeInterval = 8
+    /// A Claude that was working when Stop was pressed (its last call no longer ago than this)
+    /// is told at its next call, unless that comes later than this: then it had finished, and the
+    /// call is for something new.
+    static let stopExpiry: TimeInterval = 3 * 60
 
     /// Tabs Claude is working in (tab id → until when it shows as such).
     private(set) var activeTabs: [UUID: Date] = [:]
@@ -27,11 +31,9 @@ final class AutomationState {
     @ObservationIgnored private var expiryTasks: [UUID: Task<Void, Never>] = [:]
     private(set) var connections = 0
 
-    /// The user pressed Stop: calls fail until Claude goes quiet.
-    private(set) var isStopped = false
-    @ObservationIgnored private var lastRefusedCall = Date.distantPast
-    /// Cancels the call in progress when Stop is pressed.
-    @ObservationIgnored var onStop: [() -> Void] = []
+    /// How often the user pressed Stop, and when last. Each session keeps which one it heard of.
+    @ObservationIgnored private(set) var stopCount = 0
+    @ObservationIgnored private var stoppedAt = Date.distantPast
 
     func clientConnected() {
         connections += 1
@@ -41,24 +43,30 @@ final class AutomationState {
 
     func isActive(_ tab: BrowserTab) -> Bool { activeTabs[tab.id] != nil }
 
-    /// Whether a call may run. After Stop, every call is refused until Claude has made none for
-    /// a moment (a refused call starts the wait again).
-    func admitsCall() -> Bool {
-        guard isStopped else { return true }
-        if Date().timeIntervalSince(lastRefusedCall) > Self.stopQuietPeriod {
-            isStopped = false
-            return true
+    /// Whether a session's call may run. After Stop, its calls are refused until it has heard of
+    /// the Stop and then made none for a moment (a refused call starts the wait again).
+    func admitsCall(from session: AutomationSession) -> Bool {
+        let now = Date()
+        if session.heardStops == stopCount {
+            return now.timeIntervalSince(session.lastRefusal) > Self.stopQuietPeriod
         }
-        lastRefusedCall = Date()
-        return false
+        let wasWorking = stoppedAt.timeIntervalSince(session.lastCall) < Self.stopExpiry
+        guard now.timeIntervalSince(stoppedAt) > (wasWorking ? Self.stopExpiry : Self.stopQuietPeriod) else { return false }
+        session.heardStops = stopCount
+        return true
+    }
+
+    /// The session's call is answered with the stop message. An answer to a call Claude itself
+    /// cancelled is thrown away unread, so that one doesn't count as heard.
+    func noteRefusal(to session: AutomationSession) {
+        session.lastRefusal = Date()
+        if !Task.isCancelled { session.heardStops = stopCount }
     }
 
     func stop() {
-        isStopped = true
-        lastRefusedCall = Date()
-        let cancels = onStop
-        onStop = []
-        for cancel in cancels { cancel() }
+        stopCount += 1
+        stoppedAt = Date()
+        SignInGuard.shared.cutAll()
         endAll()
     }
 
@@ -68,7 +76,7 @@ final class AutomationState {
     }
 
     /// The running call should go no further: Stop, Claude turned off, or the call cancelled.
-    var shouldHalt: Bool { isStopped || !ClaudeAccess.shared.isEnabled || Task.isCancelled }
+    var shouldHalt: Bool { AutomationTools.stopsBeforeCall != stopCount || !ClaudeAccess.shared.isEnabled || Task.isCancelled }
 
     /// A call starts working in `tab`.
     func begin(_ tab: BrowserTab, _ what: String) {
