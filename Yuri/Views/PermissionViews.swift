@@ -3,6 +3,21 @@ import WebKit
 
 // MARK: - Prompt over the page
 
+/// Yes is only a click that was meant: not Return (a page can have the person press it, and an
+/// unhandled Return reaches the window's default button), nor a click already on its way to the
+/// page when the question came up over it.
+private struct AllowButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var shown = ContinuousClock.now
+
+    var body: some View {
+        Button(title) { if ContinuousClock.now - shown > .milliseconds(600) { action() } }
+            .buttonStyle(.borderedProminent)
+            .onAppear { shown = .now }
+    }
+}
+
 /// A site's request for the camera, microphone, location or screen, at the top left of
 /// its page (under the address bar, like other browsers).
 struct PermissionPrompt: View {
@@ -30,12 +45,10 @@ struct PermissionPrompt: View {
                     // Two answers, both remembered for the site: "Allow This Time" next to
                     // "Allow" got picked by mistake, and the site asked again on every visit.
                     Button("Don't Allow") { tab.answer(request, with: .block) }
-                    Button("Allow") { tab.answer(request, with: .allow) }
-                        .keyboardShortcut(.defaultAction)
+                    AllowButton(title: "Allow") { tab.answer(request, with: .allow) }
                 } else {
                     Button("Don't Allow") { tab.answer(request, with: .dismiss) }
-                    Button("Allow") { tab.answer(request, with: .allowOnce) }
-                        .keyboardShortcut(.defaultAction)
+                    AllowButton(title: "Allow") { tab.answer(request, with: .allowOnce) }
                 }
             }
             .controlSize(.regular)
@@ -84,8 +97,7 @@ struct AppLinkPrompt: View {
                 Spacer(minLength: 0)
                 Button("Cancel") { tab.answerAppLink(request, open: false, always: false) }
                     .keyboardShortcut(.cancelAction)
-                Button("Open \(request.appName)") { tab.answerAppLink(request, open: true, always: always) }
-                    .keyboardShortcut(.defaultAction)
+                AllowButton(title: "Open \(request.appName)") { tab.answerAppLink(request, open: true, always: always) }
             }
             .controlSize(.regular)
         }
