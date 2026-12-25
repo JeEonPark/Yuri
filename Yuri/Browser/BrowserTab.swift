@@ -470,7 +470,8 @@ extension BrowserTab: WKNavigationDelegate {
         // "Download Linked File", <a download>, blob: and data: downloads.
         if navigationAction.shouldPerformDownload { return allowsDownload() ? .download : .cancel }
         // Buttons on Yuri's error page: only a click on the error page itself (a page that
-        // opened this tab must not press "Visit This Site Anyway" by setting its address).
+        // opened this tab must not press "Visit This Site Anyway" by setting its address, or
+        // with a link of its own aimed at this tab).
         if let url = navigationAction.request.url, url.scheme == ErrorPage.actionScheme {
             if navigationAction.navigationType == .linkActivated, navigationAction.sourceFrame.isMainFrame,
                errorPage != nil, !isLoadingErrorPage {
@@ -487,6 +488,7 @@ extension BrowserTab: WKNavigationDelegate {
         // ⌘-click or a middle (wheel) click opens the link in a new tab behind this one;
         // with ⇧ added, the new tab comes to the front. (Before the per-site agent below,
         // which would otherwise take the link into this tab.)
+               navigationAction.sourceFrame.webView === webView, Self.isUserInitiated(navigationAction),
         if navigationAction.navigationType == .linkActivated, Self.opensInNewTab(navigationAction),
            Self.isUserInitiated(navigationAction), let target = navigationAction.request.url {
             if miniBrowser != nil {
