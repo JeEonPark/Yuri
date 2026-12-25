@@ -7,12 +7,14 @@ enum CRXInstaller {
         case downloadFailed(String)
         case notACRX
         case unzipFailed
+        case notSigned
 
         var errorDescription: String? {
             switch self {
             case .invalidInput: "Enter a Chrome Web Store link or a 32-letter extension ID."
             case .downloadFailed(let reason): "Download failed: \(reason)"
             case .notACRX: "The download was not a Chrome extension package."
+            case .notSigned: "The download isn't the extension you asked for, so it wasn't added."
             case .unzipFailed: "Could not unpack the extension."
             }
         }
@@ -59,6 +61,7 @@ enum CRXInstaller {
             throw InstallError.downloadFailed(error.localizedDescription)
         }
 
+        guard CRXSignature.isValid(data, id: id) else { throw InstallError.notSigned }
         let zip = try zipPayload(of: data)
         try unzip(zip, into: destination)
     }
