@@ -755,7 +755,11 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
     private func askUser(_ context: WKWebExtensionContext, wants items: [String]) -> Bool {
         let alert = NSAlert()
         alert.messageText = "“\(context.webExtension.displayName ?? "An extension")” wants more access"
-        alert.informativeText = items.prefix(8).joined(separator: "\n")
+        // Every site first, and never cut short without saying so: a long list must not hide it.
+        let everywhere = items.filter { $0 == "<all_urls>" || $0.contains("://*/") }
+        let listed = (everywhere.isEmpty ? [] : ["Every website you visit"]) + items.filter { !everywhere.contains($0) }
+        alert.informativeText = listed.prefix(8).joined(separator: "\n")
+            + (listed.count > 8 ? "\nand \(listed.count - 8) more" : "")
         alert.addButton(withTitle: "Allow")
         alert.addButton(withTitle: "Don’t Allow")
         return alert.runModal() == .alertFirstButtonReturn
