@@ -15,6 +15,8 @@ struct BrowserCommands: Commands {
     private var mini: MiniBrowser? { MiniBrowser.browser(for: NSApp.keyWindow) }
     /// The floating call window is in front.
     private var callTab: BrowserTab? { CallWindow.shared.owns(NSApp.keyWindow) ? CallWindow.shared.tab : nil }
+    /// The find bar of the window in front.
+    private var pageFind: FindController { mini?.find ?? store.find }
     /// The page a page command is for.
     private var pageTab: BrowserTab? { mini?.tab ?? callTab ?? store.selectedTab }
     /// A mini window's or the call window's page for the store's page actions (nil: the
@@ -84,13 +86,13 @@ struct BrowserCommands: Commands {
 
         CommandGroup(after: .textEditing) {
             Divider()
-            Button("Find in Page…") { if mini == nil { store.find.show() } }
+            Button("Find in Page…") { pageFind.show() }
                 .keyboardShortcut("f")
-            Button("Find Next") { if mini == nil { store.find.next() } }
+            Button("Find Next") { pageFind.next() }
                 .keyboardShortcut("g")
-            Button("Find Previous") { if mini == nil { store.find.previous() } }
+            Button("Find Previous") { pageFind.previous() }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
-            Button("Use Selection for Find") { if mini == nil { Task { await store.find.useSelection() } } }
+            Button("Use Selection for Find") { Task { await pageFind.useSelection() } }
                 .keyboardShortcut("e")
         }
 

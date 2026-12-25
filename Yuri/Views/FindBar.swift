@@ -4,12 +4,11 @@ import WebKit
 /// Find in page (⌘F): floats at the top right of the page.
 /// Return finds the next match, Shift-Return the previous one, Escape closes.
 struct FindBar: View {
-    @Environment(BrowserStore.self) private var store
+    @Bindable var find: FindController
     /// The page under the bar, while the pointer is over the bar.
     @State private var hushedPage = HushedPage()
 
     var body: some View {
-        @Bindable var find = store.find
         HStack(spacing: 2) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .medium))
@@ -22,7 +21,9 @@ struct FindBar: View {
                 onPrevious: { find.previous() },
                 onCancel: { find.hide() }
             )
-            .frame(width: 180, height: 20)
+            // Narrower where there's less room (a small mini window).
+            .frame(minWidth: 40, maxWidth: 180)
+            .frame(height: 20)
             .pointerStyle(.horizontalText)
             .onContinuousHover { if case .active = $0 { NSCursor.iBeam.set() } }
             .onChange(of: find.query) { find.queryChanged() }
@@ -44,12 +45,11 @@ struct FindBar: View {
         .background(Color(nsColor: .windowBackgroundColor), in: .capsule)
         .overlay { Capsule().stroke(.primary.opacity(0.2), lineWidth: 0.5) }
         .shadow(color: .black.opacity(0.25), radius: 10, y: 3)
-        .onHover { hushedPage.page = $0 ? store.selectedTab?.loadedWebView : nil }
+        .onHover { hushedPage.page = $0 ? find.page() : nil }
         .onDisappear { hushedPage.page = nil }
     }
 
     private var status: String {
-        let find = store.find
         if find.query.isEmpty { return "" }
         if find.matchCount == 0 { return "No matches" }
         return "\(find.currentMatch)/\(find.matchCount)\(find.hasMoreMatches ? "+" : "")"

@@ -75,6 +75,8 @@ final class MiniBrowser {
     /// The page; nil once it has moved to the main window.
     private(set) var tab: BrowserTab?
     var addressFocusRequest = 0
+    /// Find in this window's page (⌘F).
+    let find = FindController()
     /// A short message over the page ("Link copied", "125%").
     private(set) var toast: String?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
@@ -117,6 +119,7 @@ final class MiniBrowser {
     init(store: BrowserStore, url: URL?, detachedTabID: UUID? = nil, profileID: UUID? = nil, start: Bool = true) {
         self.store = store
         request = (url, detachedTabID, profileID)
+        find.page = { [weak self] in self?.tab?.loadedWebView }
         if start { self.start() }
     }
 
@@ -148,6 +151,7 @@ final class MiniBrowser {
     func switchProfile(to newProfile: Profile) {
         guard let store, newProfile !== profile else { return }
         let url = homeURL ?? tab?.url
+        find.tabDidChange()
         if let tab {
             store.extensions.tabClosed(tab)
             tab.tearDown()
@@ -160,7 +164,7 @@ final class MiniBrowser {
     }
 
     /// A shortcut the page let through (see PageShortcutBridge): page actions act on this
-    /// page; the main window's (find, bookmarks, reopening tabs) don't apply here.
+    /// page; the main window's (bookmarks, reopening tabs) don't apply here.
     func perform(_ shortcut: PageShortcut) {
         guard let store, let tab else { return }
         switch shortcut {
@@ -175,7 +179,11 @@ final class MiniBrowser {
         case .back, .backArrow: tab.goBack()
         case .forward, .forwardArrow: tab.goForward()
         case .inspectElement: store.showWebInspector(.inspectElement, tab: tab)
-        case .find, .findNext, .findPrevious, .useSelectionForFind, .bookmark: break
+        case .find: find.show()
+        case .findNext: find.next()
+        case .findPrevious: find.previous()
+        case .useSelectionForFind: Task { await find.useSelection() }
+        case .bookmark: break
         }
     }
 
@@ -227,6 +235,7 @@ final class MiniBrowser {
             WindowOpener.showMainWindow(of: store)
             return
         }
+        find.tabDidChange()
         store.adopt(tab)
         WindowOpener.showMainWindow(of: store)
         moveIntoMainWindow(tab, store: store, triesLeft: 20)
@@ -571,6 +580,12 @@ private struct MiniPageCard: View {
                     .font(.system(size: 34, weight: .light, design: .rounded))
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if browser.find.isVisible, browser.tab?.hasContent == true {
+                FindBar(find: browser.find)
+                    .padding(10)
             }
         }
         .permissionPrompt(for: browser.tab)

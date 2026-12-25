@@ -254,7 +254,7 @@ final class BrowserStore {
         Self.live.add(self)
         // Extensions must be attached before any web view is created.
         extensions.store = self
-        find.store = self
+        find.page = { [weak self] in self?.selectedTab?.loadedWebView }
         for profile in profiles {
             extensions.attach(to: profile)
             webAuthnBridge.install(on: profile.configuration)
@@ -311,7 +311,7 @@ final class BrowserStore {
             isSidebarVisible = saved.isSidebarVisible ?? true
         }
         Self.live.add(self)
-        find.store = self
+        find.page = { [weak self] in self?.selectedTab?.loadedWebView }
     }
 
     // MARK: - Profiles

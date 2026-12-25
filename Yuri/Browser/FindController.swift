@@ -19,7 +19,8 @@ final class FindController {
     /// Incremented to (re)focus the find field.
     var focusRequest = 0
 
-    @ObservationIgnored weak var store: BrowserStore?
+    /// The page to search: a window's current tab, or a mini window's page.
+    @ObservationIgnored var page: () -> WKWebView? = { nil }
     /// Searches and steps run one after another, so quick ⌘G presses never skip a match
     /// or leave the counter out of step with the page.
     @ObservationIgnored private var queue: Task<Void, Never>?
@@ -33,7 +34,7 @@ final class FindController {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private let results = FindResults()
 
-    private var webView: WKWebView? { store?.selectedTab?.loadedWebView }
+    private var webView: WKWebView? { page() }
 
     func show() {
         isVisible = true

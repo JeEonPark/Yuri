@@ -192,7 +192,7 @@ struct ContentCard: View {
         }
         .overlay(alignment: .topTrailing) {
             if store.find.isVisible, store.selectedTab?.hasContent == true {
-                FindBar()
+                FindBar(find: store.find)
                     .padding(10)
             }
         }

@@ -600,7 +600,7 @@ extension BrowserTab: WKNavigationDelegate {
         Task { await updateFavicon(for: webView) }
         Task { await translator.pageDidLoad(in: webView) }
         // A search open in the find bar counts the new page's matches.
-        store?.find.pageDidLoad(in: webView)
+        (miniBrowser?.find ?? store?.find)?.pageDidLoad(in: webView)
     }
 }
 
