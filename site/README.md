@@ -23,3 +23,5 @@ The button then links to <https://github.com/JeEonPark/Yuri/releases/latest/down
 ## Pictures
 
 They show the real app with example pages, in light and dark. The windows are cut out with their shadows, and `style.css` draws the color behind them. `*-m-*` are closer crops for phones. New photos need their credit in the footer.
+
+The first picture comes in five colors (`hero-<color>-*`), each taken with that profile color set in Yuri. To add one: the pictures, a radio button in `index.html` and its colors in `style.css` (from `ProfileTint` in the app). `grain.png` keeps the background from showing bands.

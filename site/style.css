@@ -1,18 +1,25 @@
+/* The colors of Yuri's profiles (ProfileTint in the app). */
+@property --tint { syntax: "<color>"; inherits: true; initial-value: #4d8cff; }
+:root { --tint: #4d8cff; }
+[data-color="mint"] { --tint: #66e6cc; }
+[data-color="yellow"] { --tint: #ffd140; }
+[data-color="orange"] { --tint: #ff9e40; }
+[data-color="pink"] { --tint: #ff6ba8; }
+
 /* The colors are the app's: a clear sky, and Claude's orange where Claude is. */
 :root {
   color-scheme: light dark;
   --page: #fbfcff;
   --text: #1a2233;
   --quiet: #4d586c;
-  --button: #0a66d6;
-  --button-text: #fff;
-  --plain: rgb(255 255 255 / 0.72);
-  --plain-hover: #fff;
   --focus: #0a57c2;
-  --sky:
-    radial-gradient(55% 60% at 8% 0%, #84abff, transparent),
-    radial-gradient(50% 55% at 94% 4%, #93b6ff, transparent),
-    linear-gradient(#b5cdff, #d9e6ff 48%, var(--page));
+  --base: #fafafa;
+  --shade: #fff 15%;
+  --rim: rgb(255 255 255 / 0.85);
+  --behind-text: linear-gradient(transparent, transparent);
+  --resting: 64%;
+  --glass: rgb(255 255 255 / 0.42);
+  --glass-hover: rgb(255 255 255 / 0.7);
   --panel:
     radial-gradient(90% 80% at 0% 0%, #8bb0ff, transparent),
     radial-gradient(80% 70% at 100% 0%, #9dbdff, transparent),
@@ -28,12 +35,14 @@
     --page: #131417;
     --text: #f1f3f6;
     --quiet: #b3bac6;
-    --button: #6ea8ff;
-    --button-text: #0d1526;
-    --plain: rgb(255 255 255 / 0.13);
-    --plain-hover: rgb(255 255 255 / 0.2);
+    --base: #1a1a1a;
+    --shade: #000 22%;
+    --rim: rgb(255 255 255 / 0.3);
+    --behind-text: radial-gradient(34rem 17rem at 50% 7rem, rgb(0 0 0 / 0.27) 45%, transparent);
+    --resting: 56%;
+    --glass: rgb(0 0 0 / 0.22);
+    --glass-hover: rgb(0 0 0 / 0.36);
     --focus: #8fbcff;
-    --sky: radial-gradient(60% 46% at 50% 54%, rgb(58 128 255 / 0.62), rgb(58 128 255 / 0.47) 30%, rgb(58 128 255 / 0.24) 58%, rgb(58 128 255 / 0.08) 82%, transparent);
     --panel: radial-gradient(75% 75% at 50% 45%, rgb(66 133 255 / 0.75), rgb(66 133 255 / 0.36) 62%, rgb(66 133 255 / 0.16)), #17181c;
     --panel-claude:
       radial-gradient(60% 65% at 88% 12%, rgb(224 122 84 / 0.7), transparent),
@@ -52,20 +61,63 @@ a:hover { text-decoration-thickness: 2px; }
 h1, h2, h3 { font-weight: 700; line-height: 1.2; text-wrap: balance; }
 h2 { font-size: 2rem; }
 
-header { padding-top: 2.5rem; background: var(--sky); text-align: center; }
-.name { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
-.name img { width: 4.5rem; height: auto; margin-left: -0.5rem; }
+/* The light from the app's welcome window: vivid in the corners, calm at the bottom. */
+header {
+  --light: color-mix(in srgb, var(--tint), var(--shade));
+  --vivid: color-mix(in srgb, var(--light), var(--base) 10%);
+  --soft: color-mix(in srgb, var(--light), var(--base) 42%);
+  --faint: color-mix(in srgb, var(--light), var(--base) 78%);
+  padding-top: 2.25rem;
+  text-align: center;
+  background:
+    url("img/grain.png"),
+    var(--behind-text),
+    linear-gradient(transparent 62%, var(--page)),
+    radial-gradient(52% 58% at 0% 0%, var(--vivid), transparent),
+    radial-gradient(52% 58% at 100% 0%, var(--vivid), transparent),
+    linear-gradient(var(--soft), var(--faint));
+  transition: --tint 0.45s;
+}
+.name { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+.name img { width: 6.5rem; height: auto; margin-left: -0.75rem; filter: drop-shadow(0 0.6rem 1.1rem rgb(10 20 50 / 0.32)) drop-shadow(0 0 1.6rem var(--vivid)); }
 h1 { font-size: 3rem; }
-.what { margin-top: 0.5rem; font-size: 1.25rem; line-height: 1.4; }
+.what { margin-top: 0.35rem; font-size: 1.25rem; line-height: 1.4; }
 .get { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
-.button { padding: 0.5rem 1.15rem; border-radius: 999px; background: var(--plain); font-weight: 600; text-decoration: none; transition: background-color 0.15s; }
-.button:hover { background: var(--plain-hover); }
+.button, .colors { border: 1px solid var(--rim); border-radius: 999px; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.button { padding: 0.6rem 1.3rem; font-weight: 600; text-decoration: none; transition: background-color 0.15s; }
+.button:hover { background: var(--glass-hover); }
 .button:focus-visible { border-radius: 999px; }
-#download[href] { background: var(--button); color: var(--button-text); }
-#download[href]:hover { background: color-mix(in srgb, var(--button) 88%, var(--text)); }
-.button[aria-disabled] { background: color-mix(in srgb, var(--text) 13%, transparent); cursor: default; }
+/* Always the same color: the color being tried isn't part of the download. Raised only once it can be pressed. */
+#download { border-color: transparent; color: var(--page); }
+#download[href] { background: var(--text); box-shadow: 0 0.4rem 1.2rem rgb(10 16 30 / 0.3); }
+#download[href]:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
+#download[aria-disabled] { background: color-mix(in srgb, var(--text) var(--resting), transparent); cursor: default; }
 .needs { margin-top: 0.7rem; font-size: 0.9375rem; }
-.shot { display: block; width: 100%; height: auto; margin-top: 0.5rem; }
+
+.colors { display: flex; align-items: center; gap: 0.15rem; width: fit-content; margin: 2rem auto 0; padding: 0.3rem 0.6rem 0.3rem 1.1rem; font-size: 0.9375rem; font-weight: 600; }
+.colors[hidden] { display: none; }
+.colors span { margin-right: 0.5rem; }
+.colors input { appearance: none; -webkit-appearance: none; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0.45rem; border: 2px solid transparent; border-radius: 50%; background: var(--dot) content-box; cursor: pointer; transition: padding 0.15s; }
+.colors input:hover { padding: 0.32rem; }
+.colors input:checked { padding: 0.32rem; border-color: var(--text); }
+.colors input:focus-visible { outline-offset: 1px; border-radius: 50%; }
+[value="blue"] { --dot: #4d8cff; }
+[value="mint"] { --dot: #66e6cc; }
+[value="yellow"] { --dot: #ffd140; }
+[value="orange"] { --dot: #ff9e40; }
+[value="pink"] { --dot: #ff6ba8; }
+
+.stage { display: grid; margin-top: 0.25rem; }
+.stage picture { grid-area: 1 / 1; }
+.shot { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  header, .button, .colors input { transition: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .name img, .stage { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .stage { animation-delay: 0.08s; }
+  @keyframes rise { from { transform: translateY(1.75rem) scale(0.985); } }
+}
 
 .features { padding-top: 4.5rem; }
 .features h2 { text-align: center; }
@@ -105,10 +157,11 @@ footer p { flex-basis: 100%; }
 }
 @media (max-width: 40rem) {
   header { padding-top: 1.75rem; }
-  .name img { width: 3.75rem; }
+  .name img { width: 5rem; }
   h1 { font-size: 2.5rem; }
   .what { font-size: 1.125rem; }
-  .shot { margin-top: 1.25rem; border-radius: 18px; background: var(--panel); }
+  .stage { margin-top: 0.8rem; }
+  .shot { border-radius: 18px; background: linear-gradient(var(--vivid), var(--soft)); }
   header { padding-inline: 1.5rem; }
   h2 { font-size: 1.75rem; }
   .feature h3 { font-size: 1.5rem; }
