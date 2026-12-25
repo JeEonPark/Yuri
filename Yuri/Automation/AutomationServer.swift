@@ -11,6 +11,8 @@ final class AutomationServer: @unchecked Sendable {
     private var listener: Int32 = -1
     private let queue = DispatchQueue(label: "app.yuri.automation")
     private var acceptSource: DispatchSourceRead?
+    /// Connected Claude sessions (used on `queue`).
+    private let connections = NSHashTable<AutomationConnection>.weakObjects()
 
     /// Starts listening (once). A socket left by a Yuri that crashed is replaced.
     func start() {
@@ -56,7 +58,8 @@ final class AutomationServer: @unchecked Sendable {
         }
     }
 
-    /// Stops listening and removes the socket (on quit), so the bridge knows Yuri is gone.
+    /// Stops listening, hangs up on connected sessions and removes the socket (turned off, or
+    /// on quit), so the bridge knows Yuri is gone.
     func stop() {
         queue.sync {
             acceptSource?.cancel()
@@ -64,6 +67,7 @@ final class AutomationServer: @unchecked Sendable {
             if listener >= 0 { close(listener) }
             listener = -1
             unlink(AutomationCatalog.socketPath)
+            for connection in connections.allObjects { connection.hangUp() }
         }
     }
 
@@ -80,6 +84,7 @@ final class AutomationServer: @unchecked Sendable {
         var on: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         let connection = AutomationConnection(fd: fd)
+        connections.add(connection)
         Thread.detachNewThread { connection.run() }
     }
 }
@@ -89,12 +94,21 @@ final class AutomationServer: @unchecked Sendable {
 final class AutomationConnection: @unchecked Sendable {
     private let fd: Int32
     private let writeLock = NSLock()
+    private let closeLock = NSLock()
+    private var isClosed = false
     private let tasksLock = NSLock()
     private var tasks: [String: Task<Void, Never>] = [:]
     /// What Yuri remembers about this Claude session.
     private let session = AutomationSession()
 
     init(fd: Int32) { self.fd = fd }
+
+    /// Ends the connection: `run` stops reading, cancels what is running and closes it.
+    func hangUp() {
+        closeLock.lock()
+        defer { closeLock.unlock() }
+        if !isClosed { shutdown(fd, SHUT_RDWR) }
+    }
 
     func run() {
         Task { @MainActor in AutomationState.shared.clientConnected() }
@@ -115,7 +129,10 @@ final class AutomationConnection: @unchecked Sendable {
         tasks = [:]
         tasksLock.unlock()
         for task in running { task.cancel() }
+        closeLock.lock()
+        isClosed = true
         close(fd)
+        closeLock.unlock()
         Task { @MainActor in AutomationState.shared.clientDisconnected() }
     }
 

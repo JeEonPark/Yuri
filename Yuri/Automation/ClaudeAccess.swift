@@ -54,9 +54,9 @@ final class ClaudeAccess {
 
     // MARK: - Asking
 
-    /// Claude may see and use the tab.
+    /// Claude may see and use the tab (none while it's turned off).
     func canSee(_ tab: BrowserTab) -> Bool {
-        guard tab.profile?.isEphemeral == false else { return false }
+        guard isEnabled, tab.profile?.isEphemeral == false else { return false }
         return sharedItems.contains(tab.id) || tab.bookmarkID.map(sharedItems.contains) == true
     }
 
