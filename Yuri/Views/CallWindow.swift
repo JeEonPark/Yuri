@@ -158,8 +158,9 @@ final class CallWindow: NSObject, NSWindowDelegate {
         return false
     }
 
+    /// A private window's call leaves nothing behind, not even where it floated.
     private func rememberFrame() {
-        guard let panel else { return }
+        guard let panel, zoomedWebView?.configuration.websiteDataStore.isPersistent != false else { return }
         UserDefaults.standard.set(NSStringFromRect(panel.frame), forKey: frameKey)
     }
 }

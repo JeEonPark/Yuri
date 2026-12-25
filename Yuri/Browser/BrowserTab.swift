@@ -38,6 +38,8 @@ final class BrowserTab: NSObject, Identifiable {
     /// The page has a media session handler for "enterpictureinpicture": it opens its own
     /// picture-in-picture window (Document Picture-in-Picture, see DocumentPiP).
     var hasAutomaticPictureInPicture = false
+    /// One of the page's videos floats in its own window, whoever floated it.
+    @ObservationIgnored var isPictureInPictureActive = false
     /// The page asked for a picture-in-picture window; its window.open is on the way.
     @ObservationIgnored var pendingPictureInPicture: DocumentPiP.Request?
     /// When Yuri last ran the page's "enterpictureinpicture" handler.
@@ -372,6 +374,7 @@ final class BrowserTab: NSObject, Identifiable {
         _webView?.uiDelegate = nil
         _webView?.removeFromSuperview()
         _webView = nil
+        isPictureInPictureActive = false
         hasPainted = false
         paintWaiters = []
     }
@@ -837,6 +840,12 @@ extension BrowserTab: WKUIDelegate {
             return response == .OK ? panel.urls : nil
         }
         return panel.runModal() == .OK ? panel.urls : nil
+    }
+
+    /// A video started or stopped floating (not public API).
+    @objc(_webView:hasVideoInPictureInPictureDidChange:)
+    func webView(_ webView: WKWebView, hasVideoInPictureInPictureDidChange isActive: Bool) {
+        if webView === loadedWebView { isPictureInPictureActive = isActive }
     }
 
     /// Not public API (WKUIDelegatePrivate, with the configuration's

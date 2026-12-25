@@ -144,6 +144,10 @@ final class Profile: Identifiable {
         // Without a Safari-like token some sites serve a degraded page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         configuration.preferences.isElementFullscreenEnabled = true
+        // Videos float in their own window; WebKit leaves this off outside Safari (not public API).
+        if configuration.preferences.responds(to: NSSelectorFromString("_setAllowsPictureInPictureMediaPlayback:")) {
+            configuration.preferences.setValue(true, forKey: "allowsPictureInPictureMediaPlayback")
+        }
         // Every window.open reaches Yuri, which blocks the ones nobody clicked for
         // (BrowserTab.allowsPopup) and lists them in the address bar.
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
