@@ -84,14 +84,32 @@ enum PageShortcut: String, CaseIterable {
           };
           // Capture phase: seen even when the page stops propagation; whether the page
           // claimed the key is read after every listener has run.
+          const report = (combo, editing) => window.webkit.messageHandlers.\(PageShortcutBridge.handlerName).postMessage({ combo, editing });
+          // ⌘← and ⌘→: WebKit goes back and forward for these by itself, as the page's own
+          // default action, and Yuri doing it too went two pages on sites that change page
+          // without loading one. Yuri alone does it: the default is stopped once the page has
+          // had its say (a listener added now runs after all of the page's). A page that keeps
+          // the key from getting here leaves it to WebKit, once.
+          const arrow = (event) => {
+            if (isEditable(document.activeElement)) return;
+            const combo = event.code;
+            window.addEventListener('keydown', (last) => {
+              if (last !== event || event.defaultPrevented) return;
+              event.preventDefault();
+              // Held down, it's still one page.
+              if (!event.repeat) report(combo, false);
+            }, { once: true });
+          };
           window.addEventListener('keydown', (event) => {
-            if (!event.metaKey || event.ctrlKey || event.repeat) return;
+            if (!event.metaKey || event.ctrlKey) return;
+            if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && !event.altKey) return arrow(event);
+            if (event.repeat) return;
             const combo = (event.shiftKey ? 'shift+' : '') + (event.altKey ? 'alt+' : '') + event.code;
             if (!combos.has(combo)) return;
             const editing = isEditable(document.activeElement);
             setTimeout(() => {
               if (event.defaultPrevented) return;
-              window.webkit.messageHandlers.\(PageShortcutBridge.handlerName).postMessage({ combo, editing });
+              report(combo, editing);
             }, 0);
           }, true);
         })();
@@ -119,8 +137,6 @@ final class PageShortcutBridge: NSObject, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any],
               let combo = body["combo"] as? String, let shortcut = PageShortcut(rawValue: combo) else { return }
-        // ⌘← / ⌘→ in a text field moved the caret: not back and forward.
-        if shortcut.isArrow, body["editing"] as? Bool == true { return }
         // A mini window's page: the mini window acts on it.
         if let window = message.webView?.window, let mini = MiniBrowser.browser(for: window) {
             if mini.tab?.loadedWebView === message.webView { mini.perform(shortcut) }

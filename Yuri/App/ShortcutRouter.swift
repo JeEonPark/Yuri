@@ -82,6 +82,8 @@ enum ShortcutRouter {
             if store.webViewHasFocus(in: event.window) { return false }
             // ⌘← / ⌘→ in the address field (or any text field) move the caret.
             if shortcut.isArrow, store.textFieldHasFocus(in: event.window) { return false }
+            // Held down, they're still one page.
+            if shortcut.isArrow, event.isARepeat { return true }
             return store.perform(shortcut, editingText: false)
         }
 
