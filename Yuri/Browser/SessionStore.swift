@@ -69,6 +69,9 @@ struct SessionStore {
         AppPaths.support.appending(path: "session.json")
     }()
 
+    /// Yuri has been used with these files before (even if the session can't be read).
+    var exists: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
+
     func load() -> SessionSnapshot? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
         do {

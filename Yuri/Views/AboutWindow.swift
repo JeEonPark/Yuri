@@ -75,14 +75,14 @@ private struct AboutLinkStyle: ButtonStyle {
 }
 
 /// The app icon as a piece of glass: it leans toward the pointer and catches the light there.
-private struct GlassIcon: View {
+struct GlassIcon: View {
     let onTap: () -> Void
     @State private var pointer: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let size: CGFloat = 116
 
     /// Drawn large once, from the app itself: NSApp's icon and SwiftUI both settle for a small version.
-    private static let icon: NSImage = {
+    static let icon: NSImage = {
         let pixels = 512
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,

@@ -63,6 +63,19 @@ struct YuriApp: App {
         .commandsRemoved()
         .handlesExternalEvents(matching: [])
 
+        // The first launch's introduction; Help → Welcome to Yuri opens it again.
+        Window("Welcome to Yuri", id: Welcome.windowID) {
+            WelcomeView()
+                .environment(appDelegate.store)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        .handlesExternalEvents(matching: [])
+
         Settings {
             SettingsView()
                 .environment(appDelegate.store)
@@ -75,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store: BrowserStore
 
     override init() {
+        // Before the first session is saved.
+        Welcome.noteLaunch(hasSession: SessionStore().exists)
         // Before the first web view: WebKit's languages are fixed when it starts.
         WebsiteLanguages.applyToWebKit(SessionStore().firstProfileLanguages())
         store = BrowserStore()

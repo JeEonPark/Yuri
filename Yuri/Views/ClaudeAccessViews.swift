@@ -120,40 +120,74 @@ struct ClaudeShareButton: View {
     }
 }
 
-/// Settings → Claude: connecting Claude Code, and how sharing works.
-struct ClaudeSettings: View {
-    @State private var copied = false
+/// The switch that lets Claude use Yuri (Settings and Welcome).
+struct ClaudeSwitch: View {
+    /// Said wherever the switch is.
+    static let caution = "Programs running as you on this Mac can connect while this is on, so leave it off if you don't use it."
+
+    var body: some View {
+        Toggle("Let Claude use Yuri", isOn: Bindable(ClaudeAccess.shared).isEnabled)
+    }
+}
+
+/// Whether Claude Code is connected (Settings and Welcome).
+struct ClaudeStatusRow: View {
     private let access = ClaudeAccess.shared
     private let automation = AutomationState.shared
 
-    private var setupCommand: String {
-        let executable = Bundle.main.executablePath ?? "/Applications/Yuri.app/Contents/MacOS/Yuri"
-        return "claude mcp add --scope user claude-in-yuri -- \(executable) --mcp"
+    var body: some View {
+        LabeledContent("Status") {
+            Text(!access.isEnabled ? "Off" : automation.connections > 0 ? "Connected" : access.hasConnected ? "Not connected right now" : "Not set up yet")
+                .foregroundStyle(.secondary)
+        }
     }
+}
 
+/// The command that adds Yuri to Claude Code, with a button to copy it (Settings and Welcome).
+struct ClaudeSetupRows: View {
+    var onCopy: () -> Void = {}
+    @State private var copied = false
+
+    private static let executable = Bundle.main.executablePath ?? "/Applications/Yuri.app/Contents/MacOS/Yuri"
+    private static let command = "claude mcp add --scope user claude-in-yuri -- \(executable) --mcp"
+    /// Opened from the disk image, or from Downloads (macOS runs it from a temporary place):
+    /// the path in the command would soon be gone.
+    private static let isTemporary = executable.hasPrefix("/Volumes/") || executable.contains("/AppTranslocation/")
+
+    var body: some View {
+        if Self.isTemporary {
+            Text("To connect Claude Code, move Yuri to your Applications folder and open it from there.")
+                .foregroundStyle(.secondary)
+        } else {
+            LabeledContent("Set up in Terminal") {
+                Button(copied ? "Copied" : "Copy Command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.command, forType: .string)
+                    copied = true
+                    onCopy()
+                }
+            }
+            Text(Self.command)
+                .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+    }
+}
+
+/// Settings → Claude: connecting Claude Code, and how sharing works.
+struct ClaudeSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Let Claude use Yuri", isOn: Bindable(access).isEnabled)
-                LabeledContent("Status") {
-                    Text(!access.isEnabled ? "Off" : automation.connections > 0 ? "Connected" : access.hasConnected ? "Not connected right now" : "Not set up yet")
-                        .foregroundStyle(.secondary)
-                }
-                LabeledContent("Set up in Terminal") {
-                    Button(copied ? "Copied" : "Copy Command") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(setupCommand, forType: .string)
-                        copied = true
-                    }
-                }
-                Text(setupCommand)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                ClaudeSwitch()
+                ClaudeStatusRow()
+                ClaudeSetupRows()
             } header: {
                 Text("Claude Code")
             } footer: {
-                Text("Claude works in your tabs while you watch: the tab it uses gets an orange outline and cursor. Press Stop on the page to stop it. Programs running as you on this Mac can connect while this is on, so leave it off if you don't use it.")
+                Text("Claude works in your tabs while you watch: the tab it uses gets an orange outline and cursor. Press Stop on the page to stop it. \(ClaudeSwitch.caution)")
                     .font(.footnote).foregroundStyle(.secondary)
             }
 

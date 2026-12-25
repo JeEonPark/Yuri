@@ -7,6 +7,7 @@ enum AppInfo {
     static let makerSite = URL(string: "https://devjonny.me")!
     static let source = URL(string: "https://github.com/\(repository)")!
     static let help = URL(string: "https://github.com/\(repository)#readme")!
+    static let claudeCode = URL(string: "https://claude.com/claude-code")!
     static let releases = URL(string: "https://github.com/\(repository)/releases")!
     static let newIssue = URL(string: "https://github.com/\(repository)/issues/new")!
 
