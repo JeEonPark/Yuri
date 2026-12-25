@@ -407,6 +407,7 @@ final class BrowserStore {
     func openPopup(configuration: WKWebViewConfiguration, opener: BrowserTab, select: Bool = true) -> WKWebView {
         let profile = profile(of: opener)
         let tab = BrowserTab(store: self, profile: profile, configuration: configuration)
+        tab.opener = opener
         ClaudeAccess.shared.inherit(from: opener, to: tab)
         insert(tab, into: profile, after: opener)
         extensions.tabOpened(tab)

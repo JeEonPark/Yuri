@@ -166,6 +166,8 @@ final class Profile: Identifiable {
         DocumentPiP.install(on: configuration)
         // What Cloudflare's challenge reports, to the log (see ChallengePages).
         ChallengePages.install(on: configuration, profileID: id)
+        // Claude stays out of a tab while the person signs in there (see SignInGuard).
+        SignInGuard.install(on: configuration)
         // Speaker choice for Web Audio (Google Meet's speaker list; see SpeakerSelection).
         configuration.userContentController.addUserScript(SpeakerSelection.userScript)
         SpeakerSelection.allowChoosingWithoutClick(configuration.preferences)

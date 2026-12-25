@@ -54,8 +54,12 @@ Turn on **Settings → Claude → Let Claude use Yuri**, then run the command sh
 - Claude sees the tabs you share with the ✦ and the tabs it opens. It also sees the bookmarks and
   favorites of every profile.
 - The tabs it opens use your sign-ins, so it can act as you on those sites.
-- It can read everything in a shared tab, including a password filled in there. Don't share a tab
-  where you'll fill in a password.
+- It can read everything in a shared tab. While you fill in a password, a card number or a one-time
+  code, it's paused in that tab, and goes on by itself once you're signed in. *Resume* lets it go
+  on earlier.
+- If Claude ran a script in the page before, Yuri reloads the page as you start signing in, so that
+  script can't see your password. A password filled in without a click or a key press in the page
+  can still come before that.
 - It can't see private windows, or tabs showing a file from your Mac.
 - Turning the setting off disconnects Claude and unshares every tab.
 

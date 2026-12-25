@@ -29,6 +29,7 @@ final class AutomationTools {
     private let state = AutomationState.shared
 
     private let access = ClaudeAccess.shared
+    private let signIn = SignInGuard.shared
 
     private static let notSharedMessage = """
         The user hasn't shared this tab with you. You only see tabs the user shared (with the ✦ \
@@ -124,6 +125,7 @@ final class AutomationTools {
                 throw ToolError("There's no tab \(number) now. Call tabs_context for the current tabs.")
             }
             guard access.canSee(tab) else { throw ToolError(tab.showsLocalFile ? Self.localFileMessage : Self.notSharedMessage) }
+            try signIn.admit(tab)
             return tab
         }
         guard let tab = frontStore?.selectedTab else {
@@ -132,6 +134,7 @@ final class AutomationTools {
         guard access.canSee(tab) else {
             throw ToolError("The tab the user is looking at isn't shared with you. " + Self.notSharedMessage)
         }
+        try signIn.admit(tab)
         return tab
     }
 
@@ -185,7 +188,8 @@ final class AutomationTools {
 
     /// Runs an action in a tab, marked as Claude's on screen. A tab not shared with Claude (also
     /// one the user stops sharing while the action runs) gives nothing back.
-    private func working<T>(in tab: BrowserTab, _ what: String, _ body: () async throws -> T) async throws -> T {
+    /// Cut off when the user starts signing in there (SignInGuard).
+    private func working<T>(in tab: BrowserTab, _ what: String, _ body: @escaping @MainActor () async throws -> T) async throws -> T {
         guard access.canSee(tab) else { throw ToolError(Self.notSharedMessage) }
         if let dialog = state.dialogs[tab.id] {
             throw ToolError("""
@@ -197,7 +201,9 @@ final class AutomationTools {
         defer { state.finish(tab) }
         Self.session?.profile = tab.profile
         startRecordingRequests(tab)
-        let result = try await body()
+        // (A page about to be left needn't answer first.)
+        if what != "Opening" { try await signIn.inspect(tab) }
+        let result = try await signIn.run(in: tab, typing: what == "Typing", body)
         guard !tab.showsLocalFile else { throw ToolError(Self.localFileMessage) }
         guard access.canSee(tab) else {
             throw ToolError("The user just stopped sharing this tab with you, so there's nothing to show. Stop working in it.")
@@ -232,9 +238,11 @@ final class AutomationTools {
                 if front?.selectedTab === tab { marks.append("user is looking at this tab") }
                 else if stores.contains(where: { $0.selectedTab === tab && $0.window?.isVisible == true }) { marks.append("on screen in another window") }
                 if state.isActive(tab) { marks.append("you're working here") }
+                if signIn.holds(tab) { marks.append("the user is signing in here: you're paused in this tab") }
                 if tab.isLoading { marks.append("loading") }
                 if tab.bookmarkID != nil { marks.append("favorite") }
-                let url = tab.hasContent ? (tab.url?.absoluteString ?? "") : "(empty tab)"
+                // (While the user signs in, no more than the site: a form can put the password in the address.)
+                let url = !tab.hasContent ? "(empty tab)" : signIn.holds(tab) ? tab.url?.host() ?? "" : tab.url?.absoluteString ?? ""
                 let title = tab.hasContent ? tab.displayTitle : "New Tab"
                 lines.append("  [\(number(of: tab))] \(title) — \(url)\(marks.isEmpty ? "" : "  (\(marks.joined(separator: ", ")))")")
             }
@@ -360,13 +368,15 @@ final class AutomationTools {
     /// The note says where the tab is, for Claude to judge.
     private func openOwnTab(url: URL?, at place: (store: BrowserStore, profile: Profile, why: String)) -> (tab: BrowserTab, note: String) {
         let (store, profile, why) = place
-        let tab = store.newTab(url: url, select: true, in: profile)
+        // Never over a tab the user is typing a password in: the rest of it would go to this one.
+        let isSigningIn = signIn.isPaused(store.selectedTab)
+        let tab = store.newTab(url: url, select: !isSigningIn || profile.id != store.activeProfileID, in: profile)
         // Claude's own tabs are shared with it.
         access.setShared(true, tab: tab)
         var note = "in profile \(Self.quoted(profile.name))"
         if !why.isEmpty, visibleProfiles.count > 1 { note += " (\(why); for another profile's sign-ins, pass profile to tabs_create)" }
         if store.activeProfileID != profile.id {
-            if Self.session?.profile === profile {
+            if Self.session?.profile === profile || isSigningIn {
                 note += ", in the background: the user is looking at another profile"
             } else {
                 store.activateProfile(profile.id)
@@ -384,7 +394,7 @@ final class AutomationTools {
         guard url != nil else {
             return .text("Opened an empty tab [\(number(of: tab))] \(note). Use navigate with tabId \(number(of: tab)) to open a page.")
         }
-        return try await working(in: tab, "Opening") {
+        return try await working(in: tab, "Opening") { [self] in
             _ = try await show(tab)
             try await waitForLoad(tab, upTo: 20)
             return .text("Opened tab [\(number(of: tab))] \(note): \(describePage(tab))")
@@ -422,7 +432,7 @@ final class AutomationTools {
                 note = "(This tab is in profile \(Self.quoted(tab.profile?.name ?? "")), but the user keeps this site in \(keeping.map { Self.quoted($0.name) }.joined(separator: ", ")): if it isn't signed in here, open it there with tabs_create.) "
             }
         }
-        return try await working(in: tab, "Opening") {
+        return try await working(in: tab, "Opening") { [self] in
             switch target.lowercased() {
             case "back":
                 guard tab.canGoBack else { throw ToolError("This tab has no page to go back to.") }
@@ -455,7 +465,7 @@ final class AutomationTools {
         case "wait": "Waiting"
         default: "Clicking"
         }
-        return try await working(in: tab, label) {
+        return try await working(in: tab, label) { [self] in
             let webView = try await show(tab)
             switch action {
             case "screenshot":
@@ -693,7 +703,7 @@ final class AutomationTools {
 
     private func readPage(_ arguments: [String: Any]) async throws -> ToolResult {
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Reading") {
+        return try await working(in: tab, "Reading") { [self] in
             let webView = try await page(of: tab)
             let tree = try await PageAgent.string("readPage", [
                 arguments["filter"] as? String ?? "all", arguments["ref_id"] as? String ?? "",
@@ -710,7 +720,7 @@ final class AutomationTools {
     private func find(_ arguments: [String: Any]) async throws -> ToolResult {
         guard let query = arguments["query"] as? String, !query.isEmpty else { throw ToolError("Say what to find (query).") }
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Reading") {
+        return try await working(in: tab, "Reading") { [self] in
             let webView = try await page(of: tab)
             let found = try await PageAgent.string("find", [query, factor(webView)], in: webView)
             return .text(found + positionsNote(webView))
@@ -721,7 +731,7 @@ final class AutomationTools {
         guard let ref = arguments["ref"] as? String else { throw ToolError("Say which field (ref).") }
         guard let value = arguments["value"] else { throw ToolError("Give the value.") }
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Typing") {
+        return try await working(in: tab, "Typing") { [self] in
             let webView = try await show(tab)
             if let info = try? await PageAgent.call("pointOf", [ref], in: webView) as? [String: Any],
                let x = Self.double(info["x"]), let y = Self.double(info["y"]), let width = Self.double(info["width"]), width > 0 {
@@ -735,7 +745,7 @@ final class AutomationTools {
 
     private func pageText(_ arguments: [String: Any]) async throws -> ToolResult {
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Reading") {
+        return try await working(in: tab, "Reading") { [self] in
             let webView = try await page(of: tab)
             let text = try await PageAgent.string("pageText", [Self.int(arguments["max_chars"]) ?? 30000], in: webView)
             return .text("\(describePage(tab))\n\n\(text)")
@@ -747,14 +757,19 @@ final class AutomationTools {
             throw ToolError("Give the code (text).")
         }
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Running script") {
+        return try await working(in: tab, "Running script") { [self] in
             let webView = try await page(of: tab)
             let body = try JavaScriptBody.make(from: code)
+            let gate = try await signIn.gateForScript(in: tab)
             do {
-                let value = try await webView.callAsyncJavaScript(body, arguments: [:], in: nil, contentWorld: .page)
+                let value = try await webView.callAsyncJavaScript(JavaScriptBody.gated(body, by: gate), arguments: [:], in: nil, contentWorld: .page)
                 let text = value as? String ?? "undefined"
                 return .text(text.count > 30000 ? String(text.prefix(30000)) + "\n… (cut short)" : text)
             } catch {
+                if Self.describe(error).contains(gate) {
+                    try await signIn.inspect(tab)
+                    throw ToolError("The page changed just before the script ran, so it didn't. Look at the page and try again.")
+                }
                 throw ToolError("The script threw: \(Self.describe(error))")
             }
         }
@@ -780,8 +795,8 @@ final class AutomationTools {
 
     /// Every tab's console, so messages from before Claude looked are there too.
     func recordConsole(_ message: String, in tab: BrowserTab) {
-        // Nothing is kept from tabs not shared with Claude.
-        guard access.canSee(tab) else { return }
+        // Nothing is kept from tabs not shared with Claude, or while the user signs in.
+        guard access.canSee(tab), !signIn.holds(tab) else { return }
         var log = consoleLogs[tab.id] ?? []
         log.append(ConsoleEntry(time: Date(), message: message))
         if log.count > 1000 { log.removeFirst(log.count - 1000) }
@@ -857,7 +872,7 @@ final class AutomationTools {
             throw ToolError("Give width and height (at least 300 × 200).")
         }
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Resizing") {
+        return try await working(in: tab, "Resizing") { [self] in
             let webView = try await show(tab)
             guard let window = webView.window else { throw ToolError("This tab has no window.") }
             var frame = window.frame
@@ -877,7 +892,7 @@ final class AutomationTools {
             throw ToolError("Can't read \(missing.path).")
         }
         let tab = try targetTab(arguments)
-        return try await working(in: tab, "Choosing files") {
+        return try await working(in: tab, "Choosing files") { [self] in
             let webView = try await show(tab)
             let (point, _) = try await point(arguments, in: webView)
             var answered = false
@@ -1030,8 +1045,8 @@ final class RequestRecorder: NSObject {
                                                  url: request.url?.absoluteString ?? "", type: type, start: Date())
         let tabID = self.tabID
         MainActor.assumeIsolated {
-            // Nothing is kept from tabs not shared with Claude.
-            if let tab = BrowserTab.owner(of: webView), !ClaudeAccess.shared.canSee(tab) { return }
+            // Nothing is kept from tabs not shared with Claude, or while the user signs in.
+            if let tab = BrowserTab.owner(of: webView), !ClaudeAccess.shared.canSee(tab) || SignInGuard.shared.holds(tab) { return }
             AutomationTools.shared.recordRequest(tabID) { $0.append(entry) }
         }
     }
@@ -1076,6 +1091,12 @@ enum JavaScriptBody {
             throw ToolError("The code doesn't parse: \(message)")
         }
         return wrapper(body)
+    }
+
+    /// The script asks as it starts whether it may run (see SignInScript.arm): not if a password
+    /// was filled in since Yuri looked, and not on another page than the one Yuri looked at.
+    static func gated(_ body: String, by gate: String) -> String {
+        "if (EventTarget.prototype.dispatchEvent.call(document, new CustomEvent('\(gate)', { cancelable: true }))) throw new Error('\(gate)');\n" + body
     }
 
     /// Ways to return the last expression, most likely first.

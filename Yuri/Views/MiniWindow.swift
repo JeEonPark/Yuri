@@ -202,6 +202,7 @@ final class MiniBrowser {
     func openPopup(configuration: WKWebViewConfiguration, from opener: BrowserTab) -> WKWebView? {
         guard let store, let profile = opener.profile ?? profile else { return nil }
         let popup = BrowserTab(store: store, profile: profile, configuration: configuration)
+        popup.opener = opener
         WindowOpener.openMiniWindow(with: popup)
         return popup.webView
     }

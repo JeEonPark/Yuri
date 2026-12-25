@@ -9,6 +9,9 @@ import WebKit
 enum NativeInput {
     enum Button { case left, right }
 
+    /// Claude's own key is on its way to the page (YuriWebView tells the person's by it).
+    private(set) static var isPressing = false
+
     static func click(_ webView: WKWebView, at point: CGPoint, button: Button = .left, count: Int = 1,
                       modifiers: NSEvent.ModifierFlags = []) async {
         move(webView, to: point, modifiers: modifiers)
@@ -114,6 +117,8 @@ enum NativeInput {
                 context: nil, characters: stroke.characters, charactersIgnoringModifiers: stroke.charactersIgnoringModifiers,
                 isARepeat: false, keyCode: stroke.keyCode
             ) else { continue }
+            isPressing = true
+            defer { isPressing = false }
             if type == .keyDown { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
         }
         try? await Task.sleep(for: .milliseconds(30))
