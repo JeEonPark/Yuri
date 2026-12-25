@@ -452,6 +452,7 @@ final class ProfileExtensions: NSObject {
         for pattern in Self.closedToExtensions {
             context.setPermissionStatus(.deniedExplicitly, for: pattern)
         }
+        if let pattern = Self.extensionPages { context.setPermissionStatus(.deniedExplicitly, for: pattern) }
         // Sites where Cloudflare's check failed with Yuri's changes on (see ChallengePages).
         if let profile {
             for pattern in ChallengePages.plainPatterns(for: profile.id) {
@@ -466,6 +467,14 @@ final class ProfileExtensions: NSObject {
     static let closedToExtensions: [WKWebExtension.MatchPattern] = [
         "*://challenges.cloudflare.com/*",
     ].compactMap { try? WKWebExtension.MatchPattern(string: $0) }
+
+    /// Every extension's own pages (a password manager's list in a page, its popup in a tab).
+    /// "Every website" covers them in WebKit, so one extension could run scripts in another's
+    /// pages with all of that one's access. An extension's own pages stay open to itself.
+    static let extensionPages: WKWebExtension.MatchPattern? = {
+        WKWebExtension.MatchPattern.registerCustomURLScheme("webkit-extension")
+        return try? WKWebExtension.MatchPattern(string: "webkit-extension://*/*")
+    }()
 
     // MARK: - Records
 
