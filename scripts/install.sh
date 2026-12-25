@@ -3,17 +3,19 @@
 # Quits a running Yuri first (asks politely, waits up to 5s, never force-kills).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/signing.sh
 
 xcodegen generate >/dev/null
 # Built under build.noindex: Spotlight skips ".noindex" folders, so build products never show
 # up as extra copies of Yuri in the app list.
-xcodebuild -project Yuri.xcodeproj -scheme Yuri -configuration Release -derivedDataPath build.noindex build \
-  | grep -E "error:|BUILD" || true
+archive_yuri build.noindex build.noindex/Yuri.xcarchive
+sign_yuri build.noindex/Yuri.xcarchive build.noindex/signed export
 
-APP=build.noindex/Build/Products/Release/Yuri.app
+APP=build.noindex/signed/Yuri.app
 
 # Passkeys (WebAuthn) need Apple's restricted browser entitlement, which only works with an
 # approved Developer ID provisioning profile. Pass it as YURI_PASSKEY_PROFILE=/path/to/file.
+# This signs again on this Mac, so it also needs the Developer ID certificate in the keychain.
 if [[ -n "${YURI_PASSKEY_PROFILE:-}" ]]; then
   security cms -D -i "$YURI_PASSKEY_PROFILE" | grep -q "com.apple.developer.web-browser.public-key-credential" || {
     echo "That profile does not include the Web Browser Public Key Credential entitlement." >&2

@@ -5,26 +5,25 @@
 #   ./scripts/release.sh 0.2.0 --publish  then puts them on GitHub (people get the update)
 #   ./scripts/release.sh 0.2.0 --draft    builds without Apple's notarization, to try it out
 #
-# Once, before the first release (it asks for an app-specific password from
-# account.apple.com and keeps it in your keychain):
-#   xcrun notarytool store-credentials yuri-notary --apple-id <you> --team-id <team>
+# Xcode signs and notarizes with the account it's signed in to (see signing.sh): no certificate
+# or password to set up. Yuri.dmg itself isn't signed, only the app inside: Apple keeps the
+# certificate, and Xcode doesn't sign disk images.
 #
 # Yuri.zip is what the app's own updater downloads; Yuri.dmg is for new people. Keep the
 # names: https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg always works.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/signing.sh
 
 VERSION=${1:-}
 MODE=${2:-}
 REPO=JeEonPark/Yuri
-PROFILE=yuri-notary
+NOTARY_MINUTES=60  # how long to wait for Apple
 [[ "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { echo "Usage: release.sh 0.2.0 [--publish|--draft]" >&2; exit 1; }
 [[ -z "$MODE" || "$MODE" == --publish || "$MODE" == --draft ]] || { echo "Unknown option $MODE" >&2; exit 1; }
 
 if [[ "$MODE" != --draft ]]; then
   [[ -z "$(git status --porcelain)" ]] || { echo "Commit your changes first." >&2; exit 1; }
-  xcrun notarytool history --keychain-profile $PROFILE >/dev/null 2>&1 || {
-    echo "No notarization login yet. Run: xcrun notarytool store-credentials $PROFILE (see the top of this script)" >&2; exit 1; }
 fi
 if [[ "$MODE" == --publish ]]; then
   # Everything in this history goes public: only GitHub's noreply addresses.
@@ -48,37 +47,60 @@ fi
 
 xcodegen generate >/dev/null
 echo "Building Yuri $VERSION…"
-xcodebuild -project Yuri.xcodeproj -scheme Yuri -configuration Release -derivedDataPath build.noindex/rel \
-  -destination "generic/platform=macOS" MARKETING_VERSION="$VERSION" OTHER_CODE_SIGN_FLAGS=--timestamp \
-  CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build | grep -E "error:|BUILD"
-
 OUT=build.noindex/release
+ARCHIVE=build.noindex/rel/Yuri.xcarchive
 rm -rf $OUT && mkdir -p $OUT/dmg
 APP=$OUT/dmg/Yuri.app
-ditto build.noindex/rel/Build/Products/Release/Yuri.app $APP
-codesign --verify --strict $APP
-[[ "$(lipo -archs $APP/Contents/MacOS/Yuri)" == *x86_64*arm64* ]] || { echo "Not universal." >&2; exit 1; }
+archive_yuri build.noindex/rel $ARCHIVE MARKETING_VERSION="$VERSION"
 
-notarize() {
-  [[ "$MODE" == --draft ]] && return
-  echo "Apple is checking $1…"
-  xcrun notarytool submit $1 --keychain-profile $PROFILE --wait | grep -E "^ *status: Accepted" >/dev/null || {
-    echo "Apple didn't accept $1. See: xcrun notarytool history --keychain-profile $PROFILE" >&2; exit 1; }
+# Leaves the notarized app, its ticket attached, in the folder. While Apple is still checking,
+# the export fails ("is processing"), so it's tried again until the time is up. Any other
+# failure gets a few tries (the network), then stops.
+notarized() {
+  local folder=$1 log=build.noindex/rel/notarized.log deadline=$((SECONDS + NOTARY_MINUTES * 60)) failures=0
+  echo "Apple is checking Yuri (up to $NOTARY_MINUTES minutes)…"
+  while true; do
+    rm -rf "$folder"
+    xcodebuild -exportNotarizedApp -archivePath $ARCHIVE -exportPath "$folder" >$log 2>&1 && [[ -d "$folder/Yuri.app" ]] && return
+    if grep -q "is processing" $log; then failures=0; else failures=$((failures + 1)); fi
+    if (( failures >= 5 || SECONDS >= deadline )); then
+      echo "Apple hasn't approved Yuri. Its last answer:" >&2; tail -5 $log >&2; exit 1
+    fi
+    sleep 20
+  done
 }
 
-# The app first, so its ticket travels inside both downloads.
-ditto -c -k --keepParent $APP $OUT/Yuri.zip
-notarize $OUT/Yuri.zip
-if [[ "$MODE" != --draft ]]; then
-  xcrun stapler staple -q $APP
-  rm $OUT/Yuri.zip && ditto -c -k --keepParent $APP $OUT/Yuri.zip
+if [[ "$MODE" == --draft ]]; then
+  sign_yuri $ARCHIVE build.noindex/rel/signed export
+else
+  sign_yuri $ARCHIVE build.noindex/rel/signed upload
+  notarized build.noindex/rel/signed
 fi
+ditto build.noindex/rel/signed/Yuri.app $APP
 
+# The app's ticket travels inside both downloads.
+ditto -c -k --keepParent $APP $OUT/Yuri.zip
 ln -s /Applications $OUT/dmg/Applications
 hdiutil create -quiet -volname Yuri -srcfolder $OUT/dmg -format UDZO $OUT/Yuri.dmg
-codesign --sign "Developer ID Application" --timestamp $OUT/Yuri.dmg
-notarize $OUT/Yuri.dmg
-[[ "$MODE" == --draft ]] || xcrun stapler staple -q $OUT/Yuri.dmg
+
+# The app as people will get it: whole, universal, signed by the team, and opened by macOS.
+check() {
+  local app=$1
+  codesign --verify --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$app"
+  [[ "$(lipo -archs "$app/Contents/MacOS/Yuri")" == *x86_64*arm64* ]] || { echo "Not universal." >&2; return 1; }
+  [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$VERSION" ]] || { echo "Not version $VERSION." >&2; return 1; }
+  [[ "$MODE" == --draft ]] && return
+  xcrun stapler validate "$app"
+  spctl -a -vv -t exec "$app"
+}
+CHECK=$(mktemp -d)
+trap 'hdiutil detach -quiet $CHECK/dmg 2>/dev/null || true; rm -rf $CHECK/zip; rmdir $CHECK/dmg $CHECK 2>/dev/null || true' EXIT
+mkdir $CHECK/zip $CHECK/dmg
+ditto -x -k $OUT/Yuri.zip $CHECK/zip
+hdiutil attach -quiet -nobrowse -readonly -mountpoint $CHECK/dmg $OUT/Yuri.dmg
+echo "Checking Yuri.zip…"; check $CHECK/zip/Yuri.app
+echo "Checking Yuri.dmg…"; check $CHECK/dmg/Yuri.app
+[[ "$MODE" != --draft ]] || echo "Not notarized (--draft): other Macs won't open it."
 echo "Ready: $OUT/Yuri.zip and $OUT/Yuri.dmg"
 
 if [[ "$MODE" == --publish ]]; then
