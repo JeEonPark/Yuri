@@ -207,14 +207,20 @@ struct LanguageSettings: View {
         .frame(height: 500)
     }
 
-    /// The first profile's list is also what WebKit uses for everything a page loads; it is
-    /// read when Yuri starts.
+    /// The first profile's list is also what WebKit uses for dates and numbers in every page,
+    /// and for what pages load where no profile's rule changes it (see LanguageRule); it is read
+    /// when Yuri starts.
     private func languagesFootnote(for profile: Profile) -> String {
         let base = "Websites show their pages in the first language on this list that they support."
         if profile.id == store.profiles.first?.id {
             return profile.languages == WebsiteLanguages.webKitLanguages
                 ? base + " This first profile's list is also used for what pages load (data, images) and for dates and numbers in pages."
+                : LanguageRule.isAvailable
+                ? base + " Applies to pages loaded from now on. Restart Yuri to use the new order for dates and numbers in pages too."
                 : base + " Restart Yuri to use the new order everywhere in pages (what they load, dates and numbers); until then it applies to pages opened from now on."
+        }
+        if LanguageRule.isAvailable {
+            return base + " Applies to pages loaded from now on. Dates and numbers in pages follow the first profile's languages."
         }
         return base + " Applies to pages loaded from now on. What pages load in the background (data, images), and dates and numbers, follow the first profile's languages."
     }

@@ -108,6 +108,8 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored private var ownNavigation: WKNavigation?
     /// The current navigation opens the bookmark's own page; its result is the landing URL.
     @ObservationIgnored var isLoadingBookmarkPage = false
+    /// The site's agent changed for the page on its way in (see `setSiteUserAgent`).
+    @ObservationIgnored fileprivate var changedUserAgent = false
     /// A reopened tab's saved history and scroll position, restored when its web view is made.
     @ObservationIgnored var pendingInteractionState: Any?
 
@@ -162,7 +164,7 @@ final class BrowserTab: NSObject, Identifiable {
             pendingURL = nil
         } else if let pendingURL {
             if var link = pendingLink, link.url == pendingURL, context == nil {
-                if let acceptLanguage = profile?.acceptLanguage { link.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language") }
+                if let acceptLanguage = languageHeader(for: pendingURL) { link.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language") }
                 ownNavigation = webView.load(link)
             } else {
                 open(pendingURL, in: webView)
@@ -198,12 +200,21 @@ final class BrowserTab: NSObject, Identifiable {
     /// A page request carrying the profile's website languages.
     private func request(for url: URL) -> URLRequest {
         var request = URLRequest(url: url)
-        if let acceptLanguage = profile?.acceptLanguage {
+        if let acceptLanguage = languageHeader(for: url) {
             request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
         }
         return request
     }
 
+    /// The header Yuri puts on its own loads: none where the profile's rule does it (see
+    /// LanguageRule), nor on sites shown plain (see ChallengePages).
+    private func languageHeader(for url: URL) -> String? {
+        guard let profile, !profile.languageRule.setsLanguages else { return nil }
+        if let host = url.host()?.lowercased(), ChallengePages.plainHosts(for: profile.id).contains(host) { return nil }
+        return profile.acceptLanguage
+    }
+
+    /// Only without the profile's rule (see LanguageRule), which needs none of this.
     /// Navigations WebKit starts itself (links, forms, redirects, popups) go out with WebKit's
     /// app-wide language. For a profile with its own languages, such a navigation is reissued
     /// with the profile's header. Only top-level GETs: posting a form twice must never happen,
@@ -213,7 +224,7 @@ final class BrowserTab: NSObject, Identifiable {
         // and going to another site that way cuts the pop-up off from the page that opened it
         // (measured). Sign-in pop-ups (Google on Metabase…) then stay blank, waiting for it.
         // The same profile languages as WebKit's own need no reload either.
-        guard !isPopup, profile?.languages != WebsiteLanguages.webKitLanguages,
+        guard !isPopup, profile?.languageRule.setsLanguages != true, profile?.languages != WebsiteLanguages.webKitLanguages,
               let acceptLanguage = profile?.acceptLanguage,
               action.targetFrame?.isMainFrame == true,
               !action.shouldPerformDownload,
@@ -230,8 +241,9 @@ final class BrowserTab: NSObject, Identifiable {
         }
         // A page's own script or meta refresh (location.replace…) is left alone: loading it
         // again would add a history entry, and Back would land on the redirecting page again.
-        // Server redirects and the first load still get the header.
-        if action.navigationType == .other, webView.backForwardList.currentItem != nil, !Self.isServerRedirect(action) {
+        // Server redirects and the first load still get the header, and so does Yuri's own load
+        // that went out without it because the rule was expected and then couldn't be made.
+        if action.navigationType == .other, ownNavigation == nil, webView.backForwardList.currentItem != nil, !Self.isServerRedirect(action) {
             return nil
         }
         var request = action.request
@@ -511,6 +523,11 @@ extension BrowserTab: WKNavigationDelegate {
             store?.extensions.extensions(of: profile)?.allowRules.apply(to: preferences, for: url)
         }
         SignInGuard.shared.willNavigate(self, navigationAction)
+        // The profile's languages (nothing loads before their rule is there).
+        if let rule = profile?.languageRule {
+            await rule.ready()
+            rule.apply(to: preferences, for: navigationAction, pageHost: committedURL?.host())
+        }
         return (await policy(for: navigationAction, in: webView), preferences)
     }
 
@@ -555,10 +572,7 @@ extension BrowserTab: WKNavigationDelegate {
             }
             return .cancel
         }
-        if let request = requestWithSiteUserAgent(for: navigationAction, in: webView) {
-            DispatchQueue.main.async { webView.load(request) }
-            return .cancel
-        }
+        setSiteUserAgent(for: navigationAction, in: webView)
         if let request = requestWithProfileLanguages(for: navigationAction, in: webView) {
             DispatchQueue.main.async { webView.load(request) }
             return .cancel
@@ -622,6 +636,7 @@ extension BrowserTab: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         ownNavigation = nil
+        repeatSiteUserAgent(in: webView)
         SignInGuard.shared.didCommit(self)
         markPaintedAfterCommit(webView)
         // The error page's own load keeps the error; any other page replaces it.
@@ -1151,29 +1166,27 @@ extension BrowserTab {
         return googleEditorPaths.contains { path.hasPrefix($0) } ? googleEditorsAgent : ""
     }
 
-    /// The page's agent is set before it loads: a top-level page whose site needs another
-    /// agent than the web view has is loaded again with it (GETs only; going back and forward
-    /// just switches the agent).
-    fileprivate func requestWithSiteUserAgent(for action: WKNavigationAction, in webView: WKWebView) -> URLRequest? {
+    /// The page's agent is set before it loads. The navigation being decided already goes out
+    /// with it (measured: links, typed addresses, redirects, pages' own), so nothing is loaded
+    /// again for it: that made a link look typed (Sec-Fetch-Site said "none").
+    fileprivate func setSiteUserAgent(for action: WKNavigationAction, in webView: WKWebView) {
         guard action.targetFrame?.isMainFrame == true, let url = action.request.url,
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
         let wanted = Self.userAgentOverride(for: url)
-        guard webView.customUserAgent != wanted else { return nil }
+        guard webView.customUserAgent != wanted else { return }
         webView.customUserAgent = wanted
-        // A pop-up isn't loaded again (it would lose its opener; see requestWithProfileLanguages).
-        guard !isPopup, action.navigationType != .backForward, !action.shouldPerformDownload,
-              (action.request.httpMethod ?? "GET").uppercased() == "GET" else { return nil }
-        // A page's own redirect (location.replace, meta refresh) isn't loaded again: that would
-        // leave the redirecting page in the history (Back would bounce forward). The agent is
-        // set for what comes next.
-        if action.navigationType == .other, webView.backForwardList.currentItem != nil, !Self.isServerRedirect(action) {
-            return nil
-        }
-        var request = action.request
-        if let acceptLanguage = profile?.acceptLanguage {
-            request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        }
-        return request
+        changedUserAgent = true
+    }
+
+    /// Going back or forward can bring back a page WebKit kept in another process, which
+    /// missed the change above and still has the agent of the page left then: told again.
+    fileprivate func repeatSiteUserAgent(in webView: WKWebView) {
+        guard changedUserAgent else { return }
+        changedUserAgent = false
+        let agent = webView.customUserAgent
+        // The same value twice isn't passed on.
+        webView.customUserAgent = agent?.isEmpty == false ? "" : Self.googleEditorsAgent
+        webView.customUserAgent = agent
     }
 }
 
