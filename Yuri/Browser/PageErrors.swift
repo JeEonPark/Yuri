@@ -292,19 +292,20 @@ extension BrowserTab {
         hasAutomaticPictureInPicture || DocumentPiPWindow.shared.isShowing(self) || canToggleVideoPictureInPicture
     }
 
+    /// The page, with WebKit's picture-in-picture answers up to date: until told to look for
+    /// the page's playing video, WebKit says there is none (not public API).
+    private var videoWebView: WKWebView? {
+        let update = NSSelectorFromString("_updateMediaPlaybackControlsManager")
+        if let webView = loadedWebView, webView.responds(to: update) { webView.perform(update) }
+        return loadedWebView
+    }
+
     /// Whether the page has a video that can float in its own window.
     var canToggleVideoPictureInPicture: Bool {
-        guard let webView = loadedWebView, webView.responds(to: NSSelectorFromString("_canTogglePictureInPicture")) else {
+        guard let webView = videoWebView, webView.responds(to: NSSelectorFromString("_canTogglePictureInPicture")) else {
             return false
         }
         return (webView.value(forKey: "_canTogglePictureInPicture") as? Bool) ?? false
-    }
-
-    var isPictureInPictureActive: Bool {
-        guard let webView = loadedWebView, webView.responds(to: NSSelectorFromString("_isPictureInPictureActive")) else {
-            return false
-        }
-        return (webView.value(forKey: "_isPictureInPictureActive") as? Bool) ?? false
     }
 
     /// Worth floating when the person leaves it: a call (camera or microphone on) or
@@ -333,7 +334,7 @@ extension BrowserTab {
 
     private func toggleVideoPictureInPicture() {
         let selector = NSSelectorFromString("_togglePictureInPicture")
-        guard let webView = loadedWebView, webView.responds(to: selector) else { return }
+        guard let webView = videoWebView, webView.responds(to: selector) else { return }
         webView.perform(selector)
     }
 
