@@ -113,9 +113,7 @@ struct ProfileEditForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            TextField("Name", text: $profile.name)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(size: 13, weight: .semibold))
+            ProfileNameField(text: $profile.name, weight: .semibold)
 
             ProfileAppearanceFields(
                 symbol: $profile.symbol, tint: $profile.tint, glass: $profile.glass,
@@ -159,8 +157,7 @@ struct NewProfileForm: View {
             Text("New Profile")
                 .font(.system(size: 13, weight: .semibold))
 
-            TextField("Name", text: $name)
-                .textFieldStyle(.roundedBorder)
+            ProfileNameField(text: $name)
 
             ProfileAppearanceFields(symbol: $symbol, tint: $tint, glass: $glass, colorStrength: $colorStrength, blur: $blur)
 
@@ -177,6 +174,47 @@ struct NewProfileForm: View {
         }
         .padding(16)
         .frame(width: 252)
+    }
+}
+
+/// A profile's name. `text` includes the letter still being composed (Korean, Japanese…),
+/// which SwiftUI's field leaves out: clicking Create or outside the form would lose it.
+struct ProfileNameField: NSViewRepresentable {
+    @Binding var text: String
+    var weight: NSFont.Weight = .regular
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = ComposingTextField(string: text)
+        (field.cell as? ComposingTextField.Cell)?.editor.onComposingChange = { [weak field, coordinator = context.coordinator] in
+            if let editor = field?.currentEditor() { coordinator.text.wrappedValue = editor.string }
+        }
+        field.font = .systemFont(ofSize: 13, weight: weight)
+        field.placeholderString = "Name"
+        field.setAccessibilityLabel("Name")
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.text = $text
+        // Never while a letter is being composed (that would cut it off).
+        let isComposing = (field.currentEditor() as? NSTextView)?.hasMarkedText() == true
+        if !isComposing, field.stringValue != text { field.stringValue = text }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var text: Binding<String>
+
+        init(text: Binding<String>) { self.text = text }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            text.wrappedValue = field.currentEditor()?.string ?? field.stringValue
+        }
     }
 }
 

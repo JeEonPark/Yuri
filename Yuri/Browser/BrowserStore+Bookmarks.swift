@@ -144,7 +144,8 @@ extension BrowserStore {
 
     func rename(_ id: UUID, to title: String, in profile: Profile) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        defer { renamingItemID = nil }
+        // Another rename may have started since.
+        defer { if renamingItemID == id { renamingItemID = nil } }
         guard !title.isEmpty else { return }
         switch profile.item(withID: id) {
         case .bookmark(let bookmark)?: bookmark.title = title
