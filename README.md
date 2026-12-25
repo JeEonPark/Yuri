@@ -49,8 +49,15 @@ Yuri has no account, no analytics and no server of its own. Besides the pages yo
 
 ## Using it with Claude
 
-Turn on **Settings → Claude → Let Claude use Yuri**, then run the command shown there. Claude
-sees only the tabs you share with the ✦ and the ones it opens itself. Private windows are never shared.
+Turn on **Settings → Claude → Let Claude use Yuri**, then run the command shown there.
+
+- Claude sees the tabs you share with the ✦ and the tabs it opens. It also sees the bookmarks and
+  favorites of every profile.
+- The tabs it opens use your sign-ins, so it can act as you on those sites.
+- It can read everything in a shared tab, including a password filled in there. Don't share a tab
+  where you'll fill in a password.
+- It can't see private windows, or tabs showing a file from your Mac.
+- Turning the setting off disconnects Claude and unshares every tab.
 
 While this is on, programs running under your account on this Mac can connect to Yuri the same
 way Claude does. Leave it off if you don't use it.
