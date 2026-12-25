@@ -610,6 +610,7 @@ final class AutomationTools {
         }
         let lines = text.components(separatedBy: "\n")
         for (index, line) in lines.enumerated() {
+            guard !state.shouldHalt, access.canSee(tab) else { throw CancellationError() }
             if index > 0 { await NativeInput.press("Enter", in: webView) }
             if !line.isEmpty { NativeInput.insert(line, into: webView) }
         }
@@ -909,7 +910,7 @@ final class AutomationTools {
         repeat {
             let step = min(remaining, 100)
             try await Task.sleep(for: .milliseconds(step))
-            if state.isStopped { throw CancellationError() }
+            if state.shouldHalt { throw CancellationError() }
             remaining -= step
         } while remaining > 0
     }

@@ -27,10 +27,16 @@ final class ClaudeAccess {
         return defaults.bool(forKey: defaults.object(forKey: Keys.enabled) != nil ? Keys.enabled : Keys.used)
     }
 
-    /// While off, Yuri doesn't listen for Claude.
+    /// While off, Yuri doesn't listen for Claude. Turning it off ends everything: whoever is
+    /// connected is hung up on, and no tab stays shared for when it's turned on again.
     var isEnabled: Bool {
         didSet {
             defaults.set(isEnabled, forKey: Keys.enabled)
+            if !isEnabled {
+                sharedItems = []
+                save()
+                AutomationState.shared.endAll()
+            }
             applyEnabled()
         }
     }
@@ -101,6 +107,8 @@ final class ClaudeAccess {
     }
 
     private func update(_ shared: Bool, _ id: UUID) {
+        // An action still winding down can't share a tab after Claude was turned off.
+        if shared, !isEnabled { return }
         if shared { sharedItems.insert(id) } else { sharedItems.remove(id) }
         save()
     }

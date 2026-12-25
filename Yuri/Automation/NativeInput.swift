@@ -89,6 +89,7 @@ enum NativeInput {
     static func press(_ keys: String, in webView: WKWebView) async -> [String] {
         var unknown: [String] = []
         for combo in keys.split(whereSeparator: { $0 == " " || $0 == "\n" }) {
+            if AutomationState.shared.shouldHalt { break }
             guard let stroke = KeyStroke(String(combo)) else {
                 unknown.append(String(combo))
                 continue
