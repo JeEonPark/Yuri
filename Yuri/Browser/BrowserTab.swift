@@ -413,6 +413,14 @@ final class BrowserTab: NSObject, Identifiable {
         return committed
     }
 
+    /// The page, or the one on its way in, is a file on this Mac (see ClaudeAccess).
+    var showsLocalFile: Bool {
+        let committed = _webView.flatMap {
+            $0.responds(to: NSSelectorFromString("_committedURL")) ? $0.value(forKey: "_committedURL") as? URL : nil
+        }
+        return [url, _webView?.url, committed].contains { $0?.scheme?.lowercased() == "file" }
+    }
+
     private func updateFavicon(for webView: WKWebView) async {
         let script = """
         (() => {

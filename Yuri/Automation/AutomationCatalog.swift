@@ -42,6 +42,7 @@ enum AutomationCatalog {
         the latest screenshot.
         - type inserts text into the focused field (click the field first). Use key for Enter, Tab, \
         Escape, arrows and shortcuts; this is macOS, so shortcuts use cmd (cmd+a, cmd+c).
+        - Files on this Mac (file: addresses) are never open to you here, even in a shared tab.
         - These are the user's real, signed-in sessions. Ask before buying anything, sending \
         messages or email, posting, deleting data or accepting terms on their behalf.
         - If a tool says the user pressed Stop, stop at once and wait for their next instruction.

@@ -5,7 +5,8 @@ import Observation
 /// sidebar); tabs Claude opens itself are shared from the start, and so are tabs Claude's
 /// actions open (a pop-up from its click). Tabs the person opens are never shared on their
 /// own. A bookmark's or favorite's tab is shared with its bookmark, so it stays shared whenever
-/// it's opened. Private windows are never shared.
+/// it's opened. Private windows are never shared, nor is any tab while it shows a file from
+/// this Mac: a page could talk Claude into opening one and sending it somewhere.
 /// Claude isn't told about other tabs at all, and can't read, screenshot or act in them.
 @MainActor
 @Observable
@@ -62,7 +63,7 @@ final class ClaudeAccess {
 
     /// Claude may see and use the tab (none while it's turned off).
     func canSee(_ tab: BrowserTab) -> Bool {
-        guard isEnabled, tab.profile?.isEphemeral == false else { return false }
+        guard isEnabled, tab.profile?.isEphemeral == false, !tab.showsLocalFile else { return false }
         return sharedItems.contains(tab.id) || tab.bookmarkID.map(sharedItems.contains) == true
     }
 
@@ -72,7 +73,7 @@ final class ClaudeAccess {
 
     /// Shares a tab with Claude or stops sharing it; a bookmark's tab goes with its bookmark.
     func setShared(_ shared: Bool, tab: BrowserTab) {
-        guard tab.profile?.isEphemeral == false else { return }
+        guard tab.profile?.isEphemeral == false, !(shared && tab.showsLocalFile) else { return }
         if let bookmarkID = tab.bookmarkID {
             update(shared, bookmarkID)
             if !shared { update(false, tab.id) }

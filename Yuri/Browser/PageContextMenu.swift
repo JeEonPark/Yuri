@@ -279,9 +279,9 @@ enum PageContextMenu {
         if let favorites = tab.store, tab.bookmarkID == nil, tab.profile?.isEphemeral != true {
             items.append(item("Add to Favorites") { favorites.pin(tab, to: .favorites) })
         }
-        // What Claude may see (see ClaudeAccess); private windows are always hidden.
+        // What Claude may see (see ClaudeAccess); private windows and local files are always hidden.
         let access = ClaudeAccess.shared
-        if access.isEnabled, tab.profile?.isEphemeral != true {
+        if access.isEnabled, !tab.showsLocalFile, tab.profile?.isEphemeral != true {
             items.append(access.canSee(tab)
                 ? item("Stop Sharing with Claude") { access.setShared(false, tab: tab) }
                 : item("Share This Tab with Claude") { access.setShared(true, tab: tab) })
