@@ -168,6 +168,24 @@ if (typeof window === 'undefined' || location.pathname.endsWith('/_generated_bac
   const self = () => ({ id: native.runtime && native.runtime.id, name: '', enabled: true, installType: 'normal', type: 'extension', mayDisable: true });
   step(() => fill(native, 'idle', { IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' }, queryState: (_, cb) => done('active', cb), setDetectionInterval() {}, getAutoLockDelay: cb => done(0, cb), onStateChanged: emptyEvent() }));
   step(() => fill(native, 'management', { getSelf: cb => done(self(), cb), getAll: cb => done([self()], cb), get: (_, cb) => done(self(), cb), onEnabled: emptyEvent(), onDisabled: emptyEvent(), onInstalled: emptyEvent(), onUninstalled: emptyEvent() }));
+  // Settings from a company's administrator: there are none. 1Password's background stopped here too.
+  step(() => {
+    fill(native.storage, 'managed', { get: (_, cb) => done({}, typeof _ === 'function' ? _ : cb), getBytesInUse: (_, cb) => done(0, typeof _ === 'function' ? _ : cb) });
+    fill(native.storage.managed, 'onChanged', emptyEvent());
+    keep.push(native.storage.managed);
+  });
+  // Chrome's own password saving and filling, which password managers turn off: Yuri has none.
+  step(() => {
+    const setting = () => ({ get: (_, cb) => done({ value: false, levelOfControl: 'not_controllable' }, cb), set: (_, cb) => done(undefined, cb), clear: (_, cb) => done(undefined, cb), onChange: emptyEvent() });
+    fill(native, 'privacy', { network: {}, websites: {}, services: { passwordSavingEnabled: setting(), autofillEnabled: setting(), autofillAddressEnabled: setting(), autofillCreditCardEnabled: setting() } });
+  });
+  // Nothing is shown; 1Password's background stopped at its first notifications listener.
+  step(() => fill(native, 'notifications', {
+    create: (id, options, cb) => typeof id === 'string' ? done(id, cb) : done(crypto.randomUUID(), options),
+    update: (_, options, cb) => done(false, cb), clear: (_, cb) => done(false, cb), getAll: cb => done({}, cb),
+    getPermissionLevel: cb => done('denied', cb),
+    onClicked: emptyEvent(), onButtonClicked: emptyEvent(), onClosed: emptyEvent(), onPermissionLevelChanged: emptyEvent(), onShowSettings: emptyEvent(),
+  }));
   // Chrome tells an extension with the "tabs" permission every tab's address. WebKit leaves it
   // out where the extension may not run (an empty tab, a local file, a site closed to
   // extensions), which AdBlock's menu couldn't take ("Oops! … had trouble loading"). A blank
