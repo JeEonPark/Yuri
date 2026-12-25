@@ -93,7 +93,8 @@ enum NativeInput {
         var unknown: [String] = []
         for combo in keys.split(whereSeparator: { $0 == " " || $0 == "\n" }) {
             if AutomationState.shared.shouldHalt { break }
-            guard let stroke = KeyStroke(String(combo)) else {
+            // Never ⌘Q: keys the page doesn't use go on to the menu, and it's not Claude's to quit Yuri.
+            guard let stroke = KeyStroke(String(combo)), !stroke.quits else {
                 unknown.append(String(combo))
                 continue
             }
@@ -190,6 +191,9 @@ struct KeyStroke {
     var charactersIgnoringModifiers: String
     var modifiers: NSEvent.ModifierFlags
     var editingCommand: String?
+
+    /// ⌘Q, or ⌥⌘Q (Quit and Keep Windows).
+    var quits: Bool { modifiers.contains(.command) && keyCode == 12 }
 
     init?(_ text: String) {
         var parts = text.split(separator: "+", omittingEmptySubsequences: false).map(String.init)

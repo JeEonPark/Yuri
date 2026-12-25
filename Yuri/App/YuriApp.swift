@@ -127,6 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ClaudeAccess.shared.applyEnabled()
         Updater.shared.start()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // From any of Yuri's windows, or none in front.
+            if QuitGuard.handles(event) { return nil }
             // Only route events for browser windows (main, private, mini): not for Settings,
             // alerts or panels.
             guard self != nil, let window = event.window, window.isKeyWindow, !window.isSheet else { return event }

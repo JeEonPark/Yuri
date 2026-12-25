@@ -81,6 +81,13 @@ struct GeneralSettings: View {
             }
 
             Section {
+                Toggle("Ask before quitting with ⌘Q", isOn: $settings.asksBeforeQuitting)
+            } footer: {
+                Text("Press ⌘Q twice to quit.")
+                    .settingsFootnote()
+            }
+
+            Section {
                 Toggle("Check for updates once a day", isOn: Bindable(Updater.shared).checksAutomatically)
                     .disabled(!Updater.shared.canUpdate)
             } footer: {
