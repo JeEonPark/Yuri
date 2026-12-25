@@ -22,4 +22,4 @@ The button then links to <https://github.com/JeEonPark/Yuri/releases/latest/down
 
 ## Pictures
 
-They show the real app, on a plain background, in light and dark. The background of `hero-*.webp` is `--page` in `style.css`; keep them the same so the picture's edges don't show. New pictures need their page and photo credits in the footer.
+They show the real app, on a plain background, in light and dark. The background of `hero-*.webp` is `--hero` in `style.css`; keep them the same so the picture's edges don't show. New pictures need their page and photo credits in the footer.
