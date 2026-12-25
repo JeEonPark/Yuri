@@ -18,6 +18,9 @@ final class FindController {
     var currentMatch = 0
     /// Incremented to (re)focus the find field.
     var focusRequest = 0
+    /// The field was asked to take the keyboard and hasn't yet (it may still be on its way
+    /// into the window).
+    @ObservationIgnored private(set) var needsFocus = false
 
     /// The page to search: a window's current tab, or a mini window's page.
     @ObservationIgnored var page: () -> WKWebView? = { nil }
@@ -37,13 +40,27 @@ final class FindController {
     private var webView: WKWebView? { page() }
 
     func show() {
+        // No page, no find bar.
+        guard webView != nil else { return }
         isVisible = true
-        focusRequest += 1
+        requestFocus()
         if !query.isEmpty { restart() }
+    }
+
+    private func requestFocus() {
+        needsFocus = true
+        focusRequest += 1
+    }
+
+    /// The field has the keyboard: what was typed since ⌘F goes into it.
+    func didFocus(in window: NSWindow) {
+        needsFocus = false
+        FindTypeAhead.release(in: window)
     }
 
     func hide() {
         guard isVisible else { return }
+        needsFocus = false
         generation += 1
         typingPause?.cancel()
         isVisible = false
@@ -62,7 +79,7 @@ final class FindController {
         guard !trimmed.isEmpty else { return show() }
         query = String(trimmed.prefix(200))
         isVisible = true
-        focusRequest += 1
+        requestFocus()
         restart()
     }
 
@@ -97,6 +114,7 @@ final class FindController {
         generation += 1
         typingPause?.cancel()
         isVisible = false
+        needsFocus = false
         matchCount = 0
         currentMatch = 0
         clearMarks(selecting: false)

@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // alerts or panels.
             guard self != nil, let window = event.window, window.isKeyWindow, !window.isSheet else { return event }
             let isBrowserWindow = BrowserStore.store(for: window) != nil || MiniBrowser.browser(for: window) != nil
+            if isBrowserWindow, FindTypeAhead.holds(event, in: window) { return nil }
             if isBrowserWindow, ShortcutRouter.isPageShortcutEcho(event, in: window) { return nil }
             if let store = BrowserStore.store(for: window) {
                 return ShortcutRouter.handle(event, store: store) ? nil : event

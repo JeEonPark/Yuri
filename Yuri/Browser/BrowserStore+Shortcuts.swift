@@ -119,7 +119,11 @@ extension BrowserStore {
     @discardableResult
     func perform(_ shortcut: PageShortcut, editingText: Bool) -> Bool {
         switch shortcut {
-        case .find: find.show()
+        case .find:
+            // Neither may keep the keyboard (or cover the find bar).
+            dismissCommandBar()
+            dismissHistory()
+            find.show()
         case .findNext: find.next()
         case .findPrevious: find.previous()
         case .useSelectionForFind: Task { await find.useSelection() }

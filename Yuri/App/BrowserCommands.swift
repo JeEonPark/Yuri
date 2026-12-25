@@ -16,7 +16,11 @@ struct BrowserCommands: Commands {
     /// The floating call window is in front.
     private var callTab: BrowserTab? { CallWindow.shared.owns(NSApp.keyWindow) ? CallWindow.shared.tab : nil }
     /// The find bar of the window in front.
-    private var pageFind: FindController { mini?.find ?? store.find }
+    private var pageFind: FindController {
+        // From a popover (an extension's, Downloads…): the window it belongs to.
+        let window = NSApp.keyWindow?.browserWindow
+        return MiniBrowser.browser(for: window)?.find ?? (BrowserStore.store(for: window) ?? store).find
+    }
     /// The page a page command is for.
     private var pageTab: BrowserTab? { mini?.tab ?? callTab ?? store.selectedTab }
     /// A mini window's or the call window's page for the store's page actions (nil: the
