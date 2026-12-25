@@ -82,10 +82,14 @@ final class WebAuthnBridge: NSObject, WKScriptMessageHandlerWithReply {
         let origin = Self.serializeOrigin(scheme: scheme, host: host, port: security.port)
 
         // Cross-origin iframes are not supported (Chrome gates them behind Permissions Policy).
-        if !frame.isMainFrame, let top = message.webView?.url,
-           let topScheme = top.scheme?.lowercased(), let topHost = top.host()?.lowercased(),
-           Self.serializeOrigin(scheme: topScheme, host: topHost, port: top.port ?? 0) != origin {
-            throw WebAuthnError.notAllowed("WebAuthn in cross-origin frames is not supported.")
+        // Against the page that is really there (not one on its way in), and refused when that
+        // has no origin to compare (about:blank, data:, a file).
+        if !frame.isMainFrame {
+            let top = message.webView.flatMap(BrowserTab.owner(of:))?.committedURL
+            guard let top, let topScheme = top.scheme?.lowercased(), let topHost = top.host()?.lowercased(),
+                  Self.serializeOrigin(scheme: topScheme, host: topHost, port: top.port ?? 0) == origin else {
+                throw WebAuthnError.notAllowed("WebAuthn in cross-origin frames is not supported.")
+            }
         }
 
         guard let optionsJSON = body["options"] as? [String: Any] else { throw WebAuthnError.type("Missing options.") }
@@ -122,12 +126,8 @@ final class WebAuthnBridge: NSObject, WKScriptMessageHandlerWithReply {
         // "example.com." is not a registrable domain, nor are empty labels.
         guard !rpID.isEmpty, !rpID.hasPrefix("."), !rpID.hasSuffix("."), !rpID.contains("..") else { return false }
         if rpID == host { return true }
-        guard host.hasSuffix("." + rpID), !isIPAddress(host) else { return false }
+        guard host.hasSuffix("." + rpID), !PublicSuffix.isIPAddress(host) else { return false }
         return !PublicSuffix.isPublicSuffix(rpID)
-    }
-
-    private static func isIPAddress(_ host: String) -> Bool {
-        host.contains(":") || host.split(separator: ".").allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     }
 
     // MARK: - Page script
@@ -259,25 +259,4 @@ final class WebAuthnBridge: NSObject, WKScriptMessageHandlerWithReply {
       define(PKC, 'getClientCapabilities');
     })();
     """#
-}
-
-/// Just enough of the Public Suffix List to stop a site from claiming a shared suffix
-/// (e.g. "co.uk", "github.io") as its RP ID. Single-label suffixes ("com", "jp") are always public.
-enum PublicSuffix {
-    static let multiLabel: Set<String> = [
-        "co.uk", "org.uk", "ac.uk", "gov.uk", "ltd.uk", "plc.uk", "me.uk", "net.uk",
-        "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp", "ad.jp", "ed.jp", "gr.jp", "lg.jp",
-        "co.kr", "or.kr", "ne.kr", "ac.kr", "go.kr", "re.kr", "pe.kr",
-        "com.au", "net.au", "org.au", "edu.au", "gov.au", "id.au",
-        "com.br", "com.cn", "net.cn", "org.cn", "gov.cn", "com.hk", "com.tw", "org.tw", "idv.tw",
-        "com.sg", "com.my", "co.in", "net.in", "org.in", "co.id", "co.th", "in.th", "com.vn",
-        "co.nz", "org.nz", "co.za", "com.mx", "com.ar", "com.tr", "com.ru", "com.ua", "co.il",
-        "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev",
-        "herokuapp.com", "appspot.com", "web.app", "firebaseapp.com", "azurewebsites.net",
-        "cloudfront.net", "s3.amazonaws.com", "blogspot.com", "glitch.me", "fly.dev", "onrender.com",
-    ]
-
-    static func isPublicSuffix(_ domain: String) -> Bool {
-        !domain.contains(".") || multiLabel.contains(domain)
-    }
 }

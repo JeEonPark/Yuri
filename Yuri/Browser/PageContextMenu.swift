@@ -255,7 +255,11 @@ enum PageContextMenu {
         ]
         // Mini windows use the normal profile: a private page's links stay private.
         if tab.profile?.isEphemeral != true {
-            items.append(item("Open Link in Mini Window") { WindowOpener.openMiniWindow(url: link, profile: tab.profile) })
+            items.append(item("Open Link in Mini Window") {
+                guard let store = tab.store, let profile = tab.profile else { return }
+                WindowOpener.openMiniWindow(with: BrowserTab(store: store, profile: profile, url: link,
+                                                             link: BrowserTab.linkRequest(link, from: tab.committedURL)))
+            })
             items.append(item("Open Link in Private Window") { WindowOpener.openPrivateWindow(url: link) })
         }
         items.append(.separator())
@@ -329,7 +333,8 @@ enum PageContextMenu {
         // A mini window's tab isn't in the sidebar; its links open after the current tab.
         let anchor = tab.flatMap { tab in tab.profile?.tabs.contains { $0 === tab } == true ? tab : nil }
         // In the page's own profile (a mini window may be on another one than the window).
-        store.newTab(url: url, select: select, after: anchor, in: tab?.profile)
+        store.newTab(url: url, select: select, after: anchor, in: tab?.profile,
+                     link: tab.flatMap { BrowserTab.linkRequest(url, from: $0.committedURL) })
     }
 
     /// macOS's share menu (Messages, AirDrop, Notes, …) where the pointer is.

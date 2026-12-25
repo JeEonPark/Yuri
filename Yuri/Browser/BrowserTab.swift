@@ -95,6 +95,8 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored weak var profile: Profile?
     @ObservationIgnored private var _webView: WKWebView?
     @ObservationIgnored private var pendingURL: URL?
+    /// The link this tab was opened from, to go out as the page's and not as typed (see `linkRequest`).
+    @ObservationIgnored private var pendingLink: URLRequest?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var audioObservation: KeyPathObserver?
     /// The current navigation started from the address bar.
@@ -157,8 +159,14 @@ final class BrowserTab: NSObject, Identifiable {
             self.pendingInteractionState = nil
             pendingURL = nil
         } else if let pendingURL {
-            open(pendingURL, in: webView)
+            if var link = pendingLink, link.url == pendingURL, context == nil {
+                if let acceptLanguage = profile?.acceptLanguage { link.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language") }
+                ownNavigation = webView.load(link)
+            } else {
+                open(pendingURL, in: webView)
+            }
             self.pendingURL = nil
+            pendingLink = nil
         }
         return webView
     }
@@ -171,6 +179,18 @@ final class BrowserTab: NSObject, Identifiable {
         } else {
             ownNavigation = webView.load(request(for: url))
         }
+    }
+
+    /// A page's link, for a tab of its own. Loaded as if typed, it would take along cookies the
+    /// site keeps from other sites' links (SameSite=Strict). `action`: the click, with all the
+    /// page would send; without it (the page menu), at least where it came from. (Not public
+    /// API: the property WebKit itself reads.)
+    static func linkRequest(_ url: URL, from page: URL?, action: WKNavigationAction? = nil) -> URLRequest? {
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        if let action { return action.request }
+        let request = NSMutableURLRequest(url: url)
+        URLProtocol.setProperty(page ?? URL(string: "about:blank")!, forKey: "_kCFHTTPCookiePolicyPropertySiteForCookies", in: request)
+        return request as URLRequest
     }
 
     /// A page request carrying the profile's website languages.
@@ -228,7 +248,8 @@ final class BrowserTab: NSObject, Identifiable {
         url.absoluteString.split(separator: "#", maxSplits: 1).first.map(String.init) ?? url.absoluteString
     }
 
-    init(store: BrowserStore, profile: Profile, id: UUID = UUID(), url: URL?, title: String = "", faviconURL: URL? = nil) {
+    init(store: BrowserStore, profile: Profile, id: UUID = UUID(), url: URL?, title: String = "", faviconURL: URL? = nil,
+         link: URLRequest? = nil) {
         self.id = id
         homeStore = store
         mainStore = store.primary ?? store
@@ -237,6 +258,7 @@ final class BrowserTab: NSObject, Identifiable {
         self.title = title
         self.faviconURL = faviconURL
         self.pendingURL = url
+        self.pendingLink = link
         self.hasContent = url != nil
         super.init()
     }
@@ -413,17 +435,18 @@ final class BrowserTab: NSObject, Identifiable {
     /// started, or when there is no page yet. (`_committedURL` is not public API; without it,
     /// WebKit's `url`.)
     private func shownURL(of webView: WKWebView) -> URL? {
-        guard ownNavigation == nil, webView.responds(to: NSSelectorFromString("_committedURL")),
-              let committed = webView.value(forKey: "_committedURL") as? URL else { return webView.url }
-        return committed
+        ownNavigation == nil ? committedURL ?? webView.url : webView.url
+    }
+
+    /// The address of the page that is really there.
+    var committedURL: URL? {
+        guard let _webView, _webView.responds(to: NSSelectorFromString("_committedURL")) else { return nil }
+        return _webView.value(forKey: "_committedURL") as? URL
     }
 
     /// The page, or the one on its way in, is a file on this Mac (see ClaudeAccess).
     var showsLocalFile: Bool {
-        let committed = _webView.flatMap {
-            $0.responds(to: NSSelectorFromString("_committedURL")) ? $0.value(forKey: "_committedURL") as? URL : nil
-        }
-        return [url, _webView?.url, committed].contains { $0?.scheme?.lowercased() == "file" }
+        [url, _webView?.url, committedURL].contains { $0?.scheme?.lowercased() == "file" }
     }
 
     private func updateFavicon(for webView: WKWebView) async {
@@ -519,12 +542,13 @@ extension BrowserTab: WKNavigationDelegate {
         // which would otherwise take the link into this tab.)
         if navigationAction.navigationType == .linkActivated, Self.opensInNewTab(navigationAction),
            Self.isUserInitiated(navigationAction), let target = navigationAction.request.url {
-            if miniBrowser != nil {
+            let link = Self.linkRequest(target, from: committedURL, action: navigationAction)
+            if miniBrowser != nil, let store, let profile {
                 // From a mini window: another mini window, in the same profile.
-                WindowOpener.openMiniWindow(url: target, profile: profile)
+                WindowOpener.openMiniWindow(with: BrowserTab(store: store, profile: profile, url: target, link: link))
             } else {
                 logMainWindowRoute("⌘-click")
-                store?.newTab(url: target, select: navigationAction.modifierFlags.contains(.shift), after: self)
+                store?.newTab(url: target, select: navigationAction.modifierFlags.contains(.shift), after: self, link: link)
             }
             return .cancel
         }

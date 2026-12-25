@@ -387,9 +387,10 @@ final class BrowserStore {
     // MARK: - Tabs
 
     @discardableResult
-    func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, in target: Profile? = nil) -> BrowserTab {
+    func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, in target: Profile? = nil,
+                link: URLRequest? = nil) -> BrowserTab {
         let profile = target ?? anchor.map(profile(of:)) ?? activeProfile
-        let tab = BrowserTab(store: self, profile: profile, url: url)
+        let tab = BrowserTab(store: self, profile: profile, url: url, link: link)
         // Opened by Claude's action in a shared tab: shared too (see ClaudeAccess.inherit).
         ClaudeAccess.shared.inherit(from: anchor, to: tab)
         insert(tab, into: profile, after: anchor)
