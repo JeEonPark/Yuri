@@ -140,8 +140,10 @@ enum PageContextMenu {
 
     /// Every frame reports what was right-clicked, before WebKit shows its menu (both travel
     /// over the same connection, in order).
+    /// Events the page makes up don't count: they could show another address than the link's.
     static let userScript = WKUserScript(source: #"""
     addEventListener('contextmenu', event => {
+      if (!event.isTrusted) return;
       const target = event.target instanceof Element ? event.target : event.target.parentElement;
       const link = target && target.closest('a[href]');
       const image = target && target.closest('img');
@@ -166,11 +168,12 @@ enum PageContextMenu {
       return link ? link.href : '';
     };
     addEventListener('mouseover', event => {
-      if (scrolling) return;
+      if (!event.isTrusted || scrolling) return;
       hover(linkAt(event.target));
     }, true);
-    addEventListener('mousemove', event => { pointer = [event.clientX, event.clientY]; }, { capture: true, passive: true });
-    addEventListener('scroll', () => {
+    addEventListener('mousemove', event => { if (event.isTrusted) pointer = [event.clientX, event.clientY]; }, { capture: true, passive: true });
+    addEventListener('scroll', event => {
+      if (!event.isTrusted) return;
       hover('');
       clearTimeout(scrolling);
       scrolling = setTimeout(() => {
@@ -178,8 +181,8 @@ enum PageContextMenu {
         if (pointer) hover(linkAt(document.elementFromPoint(pointer[0], pointer[1])));
       }, 200);
     }, { capture: true, passive: true });
-    document.addEventListener('mouseleave', () => { pointer = null; hover(''); }, true);
-    addEventListener('blur', () => hover(''));
+    document.addEventListener('mouseleave', event => { if (event.isTrusted) { pointer = null; hover(''); } }, true);
+    addEventListener('blur', event => { if (event.isTrusted) hover(''); });
     """#, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world)
 
     final class Messages: NSObject, WKScriptMessageHandler {
