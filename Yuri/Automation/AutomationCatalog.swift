@@ -45,6 +45,10 @@ enum AutomationCatalog {
         - Files on this Mac (file: addresses) are never open to you here, even in a shared tab.
         - These are the user's real, signed-in sessions. Ask before buying anything, sending \
         messages or email, posting, deleting data or accepting terms on their behalf.
+        - While the user types a password, a card number or a code in a tab, every tool is refused in \
+        that tab. It ends by itself: wait a little and make the same call again, or work in another \
+        tab meanwhile. Leave passwords to the user: open the sign-in page, ask them to sign in, and \
+        go on when it works again.
         - If a tool says the user pressed Stop, stop at once and wait for their next instruction.
         """
 

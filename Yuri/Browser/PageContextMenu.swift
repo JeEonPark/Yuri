@@ -53,6 +53,24 @@ final class YuriWebView: WKWebView {
         Date() < inputMethodBypassedUntil ? nil : super.inputContext
     }
 
+    /// Claude stops before the page gets what the person types in a password field, and a page
+    /// being replaced for a sign-in gets no more of it (see SignInGuard).
+    override func keyDown(with event: NSEvent) {
+        guard MainActor.assumeIsolated({ NativeInput.isPressing || SignInGuard.shared.userWillType(event, in: self) }) else { return }
+        super.keyDown(with: event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "v", window?.firstResponder === self,
+           !MainActor.assumeIsolated({ SignInGuard.shared.userWillType(event, in: self) }) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard MainActor.assumeIsolated({ SignInGuard.shared.userMayClick(in: self) }) else { return }
+        super.mouseDown(with: event)
+    }
+
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         if suppressesNextContextMenu {
             suppressesNextContextMenu = false

@@ -82,6 +82,10 @@ final class BrowserTab: NSObject, Identifiable {
     /// Opened by a page (window.open, target=_blank): it has an opener to talk to. Its
     /// navigations are never loaded again by Yuri (see `requestWithProfileLanguages`).
     @ObservationIgnored private(set) var isPopup = false
+    /// The tab whose page opened this one; the first of the line (itself, if none did). Their
+    /// pages can reach into each other (see SignInGuard).
+    @ObservationIgnored weak var opener: BrowserTab?
+    var openerRoot: BrowserTab { opener?.openerRoot ?? self }
     /// Downloads this page started, and whether it may start more without asking.
     @ObservationIgnored var downloadsOnPage = 0
     @ObservationIgnored var allowsMultipleDownloads = false
@@ -343,6 +347,7 @@ final class BrowserTab: NSObject, Identifiable {
     func tearDown() {
         if CallWindow.shared.tab === self { CallWindow.shared.putBack() }
         DocumentPiPWindow.shared.tabClosed(self)
+        SignInGuard.shared.forget(self)
         observations.removeAll()
         audioObservation = nil
         dismissPermissionRequests()
@@ -502,6 +507,7 @@ extension BrowserTab: WKNavigationDelegate {
         if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url, let profile {
             store?.extensions.extensions(of: profile)?.allowRules.apply(to: preferences, for: url)
         }
+        SignInGuard.shared.willNavigate(self, navigationAction)
         return (await policy(for: navigationAction, in: webView), preferences)
     }
 
@@ -613,6 +619,7 @@ extension BrowserTab: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         ownNavigation = nil
+        SignInGuard.shared.didCommit(self)
         markPaintedAfterCommit(webView)
         // The error page's own load keeps the error; any other page replaces it.
         if let errorNavigation, navigation === errorNavigation {
@@ -737,6 +744,7 @@ extension BrowserTab: WKUIDelegate {
             let leave = response == .alertFirstButtonReturn
             self?.isAskingToLeave = false
             if !leave { self?.isTryingToClose = false }
+            if !leave, let self { SignInGuard.shared.renewalStopped(self) }
             completionHandler(leave)
         }
         if let window = webView.window ?? store?.window {

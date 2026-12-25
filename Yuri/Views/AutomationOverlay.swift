@@ -12,7 +12,12 @@ struct AutomationOverlay: View {
     private let state = AutomationState.shared
 
     var body: some View {
-        if state.isActive(tab) {
+        if SignInGuard.shared.told.contains(tab.id), let reason = SignInGuard.shared.paused[tab.id] {
+            SignInPill(reason: reason) { SignInGuard.shared.resumeByUser(tab) }
+                .padding(.top, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .transition(.opacity.animation(.smooth(duration: 0.18)))
+        } else if state.isActive(tab) {
             ZStack(alignment: .topLeading) {
                 ClaudeOutline(isWorking: state.activity[tab.id] != nil)
                 if let point = state.cursor[tab.id] {
@@ -130,6 +135,48 @@ struct ClaudeStatusPill: View {
         .background(Color.claude, in: .capsule)
         .shadow(color: .claude.opacity(0.45), radius: 10, y: 3)
         .animation(.smooth(duration: 0.15), value: activity)
+    }
+}
+
+/// In place of the pill above while the user signs in (see SignInGuard). It's Yuri's own view over
+/// the page: pages, extensions and Claude's clicks, which go to the page itself, can't press it.
+private struct SignInPill: View {
+    let reason: SignInGuard.Reason
+    let resume: () -> Void
+
+    private var text: String {
+        switch reason {
+        case .signIn: "Signing in. Claude is paused"
+        case .code: "Private details. Claude is paused"
+        case .refreshed: "Page refreshed for a private sign-in. Claude is paused"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 12, weight: .bold))
+            Text(text)
+                .font(.system(size: 13, weight: .semibold))
+            Button(action: resume) {
+                Text("Resume")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(white: 0.2))
+                    .padding(.horizontal, 12)
+                    .frame(height: 24)
+                    .background(.white, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help("Let Claude go on in this tab now. It can read what's filled in.")
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 14)
+        .padding(.trailing, 5)
+        .frame(height: 34)
+        .background(Color(white: 0.2), in: .capsule)
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+        .fixedSize()
     }
 }
 

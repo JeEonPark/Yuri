@@ -147,6 +147,10 @@ enum PageAgent {
       const y = Math.round((Math.max(0, r.top) + Math.min(h, r.bottom)) / 2 * factor);
       return ` (${x},${y})`;
     };
+    // Passwords (also shown ones), card numbers and one-time codes are never read out.
+    const isSecret = el => el.type === 'password'
+      || /(^|\s)(current-password|new-password|one-time-code|cc-number|cc-csc)(\s|$)/i.test(el.getAttribute('autocomplete') || '')
+      || !['none', '', undefined].includes(styleOf(el)?.webkitTextSecurity);
     const states = (el, role) => {
       const out = [];
       const tag = el.tagName.toUpperCase();
@@ -157,7 +161,7 @@ enum PageAgent {
           out.push('file-input');
           if (el.files && el.files.length) out.push(`files=${quote([...el.files].map(f => f.name).join(', '))}`);
         } else if (!['button', 'submit', 'reset', 'image'].includes(type)) {
-          out.push(type === 'password' ? `value=${quote(el.value ? '••••' : '')}` : `value=${quote(cut(el.value || '', 120))}`);
+          out.push(isSecret(el) ? `value=${quote(el.value ? '••••' : '')}` : `value=${quote(cut(el.value || '', 120))}`);
           if (type && type !== 'text' && type !== 'search') out.push(`type=${type}`);
         }
         if (el.required) out.push('required');
@@ -308,7 +312,7 @@ enum PageAgent {
             ? nameOf(el, NAMED_BY_CONTENT.has(role) ? role : 'button')
             : clean(el.getAttribute('aria-label') || el.getAttribute('alt') || '')).toLowerCase();
           const extra = [el.getAttribute('placeholder'), el.getAttribute('title'), el.getAttribute('aria-label'), el.getAttribute('name'),
-            el.id, el.getAttribute('data-testid'), el.value && typeof el.value === 'string' ? el.value : ''].filter(Boolean).join(' ').toLowerCase();
+            el.id, el.getAttribute('data-testid'), el.value && typeof el.value === 'string' && !isSecret(el) ? el.value : ''].filter(Boolean).join(' ').toLowerCase();
           const own = interactive ? '' : [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
           let score = 0;
           if (q && name === q) score += 8; else if (q && name.includes(q)) score += 5;
@@ -501,7 +505,7 @@ enum PageAgent {
           Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, text);
           el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }));
           fire('change');
-          return `Set ${describe(el)} to ${quote(cut(type === 'password' ? '••••' : text, 80))}`;
+          return `Set ${describe(el)} to ${quote(cut(isSecret(el) ? '••••' : text, 80))}`;
         }
         if (el.isContentEditable) {
           el.focus();

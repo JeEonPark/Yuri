@@ -41,7 +41,10 @@ struct ExtensionActionButton: View {
         let action = manager.action(for: entry, tab: tab)
 
         Button {
-            manager.performAction(for: entry, tab: store.selectedTab)
+            Task {
+                await SignInGuard.shared.extensionWillAct(in: store.selectedTab)
+                manager.performAction(for: entry, tab: store.selectedTab)
+            }
         } label: {
             ZStack(alignment: .bottomTrailing) {
                 icon(action)
