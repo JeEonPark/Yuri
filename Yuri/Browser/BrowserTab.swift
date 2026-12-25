@@ -408,17 +408,18 @@ final class BrowserTab: NSObject, Identifiable {
     /// started, or when there is no page yet. (`_committedURL` is not public API; without it,
     /// WebKit's `url`.)
     private func shownURL(of webView: WKWebView) -> URL? {
-        guard ownNavigation == nil, webView.responds(to: NSSelectorFromString("_committedURL")),
-              let committed = webView.value(forKey: "_committedURL") as? URL else { return webView.url }
-        return committed
+        ownNavigation == nil ? committedURL ?? webView.url : webView.url
+    }
+
+    /// The address of the page that is really there.
+    var committedURL: URL? {
+        guard let _webView, _webView.responds(to: NSSelectorFromString("_committedURL")) else { return nil }
+        return _webView.value(forKey: "_committedURL") as? URL
     }
 
     /// The page, or the one on its way in, is a file on this Mac (see ClaudeAccess).
     var showsLocalFile: Bool {
-        let committed = _webView.flatMap {
-            $0.responds(to: NSSelectorFromString("_committedURL")) ? $0.value(forKey: "_committedURL") as? URL : nil
-        }
-        return [url, _webView?.url, committed].contains { $0?.scheme?.lowercased() == "file" }
+        [url, _webView?.url, committedURL].contains { $0?.scheme?.lowercased() == "file" }
     }
 
     private func updateFavicon(for webView: WKWebView) async {
