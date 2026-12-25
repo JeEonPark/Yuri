@@ -20,8 +20,8 @@ struct WebsiteLanguage: Identifiable, Hashable {
 /// Per-profile website languages, Chrome style: an ordered list, most preferred first.
 ///
 /// WebKit only sends one app-wide language and has no per-web-view setting, so Yuri applies
-/// a profile's list itself: as the Accept-Language of every page it loads (what servers use
-/// to pick a page's language) and as navigator.language(s) inside pages.
+/// a profile's list itself: as the Accept-Language of everything its pages load (what servers
+/// use to pick a page's language, see LanguageRule) and as navigator.language(s) inside pages.
 enum WebsiteLanguages {
     /// Chrome's header format: ["ko-KR", "en-US"] → "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7".
     /// nil for an empty list (WebKit's default applies).
@@ -48,8 +48,8 @@ enum WebsiteLanguages {
 
     /// WebKit takes its languages from the app when its first page process starts, and
     /// keeps them: every request a page makes (data it fetches, images, frames), and its
-    /// dates and numbers, use them. Yuri's per-profile header only reaches the page itself,
-    /// so with macOS set to English first, sites fetched their content in English.
+    /// dates and numbers, use them. A profile's own languages change the requests (see
+    /// LanguageRule), not the dates and numbers.
     /// This gives WebKit the first profile's list, for this run only (nothing is saved, and
     /// Yuri's own menus stay in the app's language). Call before any web view exists.
     @MainActor

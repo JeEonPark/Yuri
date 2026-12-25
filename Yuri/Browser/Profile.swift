@@ -80,16 +80,26 @@ final class Profile: Identifiable {
     var languages: [String] = [] {
         didSet {
             guard languages != oldValue else { return }
-            updateLanguageScript()
+            if !oldValue.isEmpty { hadOtherLanguages = true }
+            updateLanguages()
         }
     }
+    @ObservationIgnored private var hadOtherLanguages = false
     @ObservationIgnored private var languageScript: WKUserScript?
+    /// The languages as pages' Accept-Language header.
+    @ObservationIgnored let languageRule: LanguageRule
+
+    /// The profile's languages, or the sites shown plain, changed.
+    func updateLanguages() {
+        updateLanguageScript()
+        languageRule.update(languages: languages, cleansUp: hadOtherLanguages)
+    }
 
     /// The one script that gives pages the profile's language: only where WebKit's own
     /// language differs (see WebsiteLanguages.needsPageOverride), and not on sites shown
     /// plain (where Cloudflare's check failed, see ChallengePages). Applies to pages loaded
     /// from now on.
-    func updateLanguageScript() {
+    private func updateLanguageScript() {
         let controller = configuration.userContentController
         if let languageScript {
             // Not public API (WKUserContentControllerPrivate, macOS 10.12+).
@@ -175,6 +185,7 @@ final class Profile: Identifiable {
             PageContextMenu.Messages(), contentWorld: PageContextMenu.world, name: PageContextMenu.handlerName
         )
         self.configuration = configuration
+        languageRule = LanguageRule(profileID: id, controller: configuration.userContentController)
 
         if isEphemeral {
             // In memory only.

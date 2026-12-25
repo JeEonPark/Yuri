@@ -19,6 +19,8 @@ import os
 /// header) and the page loads again that way.
 @MainActor
 enum ChallengePages {
+    /// Where the check itself comes from.
+    static let checkHost = "challenges.cloudflare.com"
     static let log = Logger(subsystem: "app.yuri.Yuri", category: "cloudflare")
     private static let pauseLimit: TimeInterval = 10 * 60
 
@@ -74,7 +76,7 @@ enum ChallengePages {
             // A pause for this host (its challenge page) must not hand the extensions back.
             paused[ObjectIdentifier(controller)]?.removeValue(forKey: host)
         }
-        profile?.updateLanguageScript()
+        profile?.updateLanguages()
         log.notice("\(LogSite.name(host), privacy: .public): the check failed with Yuri's changes on (extensions \(hasExtensions), language \(changesLanguage)); the site is shown plain from now on and loads again")
         webView.reload()
     }
