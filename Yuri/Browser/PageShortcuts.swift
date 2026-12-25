@@ -108,8 +108,9 @@ enum PageShortcut: String, CaseIterable {
             if (!combos.has(combo)) return;
             const editing = isEditable(document.activeElement);
             setTimeout(() => {
-              if (event.defaultPrevented) return;
-              report(combo, editing);
+              if (!event.defaultPrevented) return report(combo, editing);
+              // The page's own find: what is typed next is the page's (see FindTypeAhead).
+              if (combo === 'KeyF') window.webkit.messageHandlers.\(PageShortcutBridge.handlerName).postMessage({ combo, claimed: true });
             }, 0);
           }, true);
         })();
@@ -137,6 +138,10 @@ final class PageShortcutBridge: NSObject, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any],
               let combo = body["combo"] as? String, let shortcut = PageShortcut(rawValue: combo) else { return }
+        if body["claimed"] as? Bool == true {
+            if let window = message.webView?.window { FindTypeAhead.release(in: window) }
+            return
+        }
         // A mini window's page: the mini window acts on it.
         if let window = message.webView?.window, let mini = MiniBrowser.browser(for: window) {
             if mini.tab?.loadedWebView === message.webView { mini.perform(shortcut) }

@@ -17,6 +17,8 @@ struct FindBar: View {
             FindTextField(
                 text: $find.query,
                 focusRequest: find.focusRequest,
+                needsFocus: { find.needsFocus },
+                onFocus: { find.didFocus(in: $0) },
                 onNext: { find.next() },
                 onPrevious: { find.previous() },
                 onCancel: { find.hide() }
@@ -84,6 +86,9 @@ final class HushedPage {
 struct FindTextField: NSViewRepresentable {
     @Binding var text: String
     var focusRequest: Int
+    /// The last request still stands (the bar wasn't closed meanwhile).
+    var needsFocus: () -> Bool
+    var onFocus: (NSWindow) -> Void
     var onNext: () -> Void
     var onPrevious: () -> Void
     var onCancel: () -> Void
@@ -96,6 +101,10 @@ struct FindTextField: NSViewRepresentable {
         (field.cell as? ComposingTextField.Cell)?.editor.onComposingChange = { [weak field, coordinator = context.coordinator] in
             guard let editor = field?.currentEditor() as? NSTextView else { return }
             coordinator.parent.text = editor.string
+        }
+        field.onEnterWindow = { [weak field, coordinator = context.coordinator] in
+            guard let field else { return }
+            coordinator.focusIfNeeded(field)
         }
         field.isBordered = false
         field.drawsBackground = false
@@ -115,11 +124,7 @@ struct FindTextField: NSViewRepresentable {
         if !isComposing, field.stringValue != text { field.stringValue = text }
         if context.coordinator.focusRequest != focusRequest {
             context.coordinator.focusRequest = focusRequest
-            // ⌘F (again): focus with the text selected, so typing replaces it.
-            DispatchQueue.main.async {
-                field.window?.makeFirstResponder(field)
-                field.currentEditor()?.selectAll(nil)
-            }
+            context.coordinator.focusIfNeeded(field)
         }
     }
 
@@ -128,6 +133,20 @@ struct FindTextField: NSViewRepresentable {
         var focusRequest = Int.min
 
         init(_ parent: FindTextField) { self.parent = parent }
+
+        /// ⌘F (again): focus with the text selected, so typing replaces it. A new field is
+        /// often not in the window yet when SwiftUI first updates it; the request then stands
+        /// until it is (`onEnterWindow`). After this view update: focus changes SwiftUI state.
+        func focusIfNeeded(_ field: NSTextField) {
+            DispatchQueue.main.async { [weak self, weak field] in
+                guard let self, let field, let window = field.window, parent.needsFocus() else { return }
+                // Pressed in a popover of this window (an extension's): the keyboard comes back.
+                if let key = NSApp.keyWindow, key !== window, key.browserWindow === window { window.makeKey() }
+                window.makeFirstResponder(field)
+                field.currentEditor()?.selectAll(nil)
+                parent.onFocus(window)
+            }
+        }
 
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
@@ -155,6 +174,13 @@ struct FindTextField: NSViewRepresentable {
 /// A text field whose editor says when the letter being composed changes (AppKit only
 /// reports finished text to the field's delegate).
 final class ComposingTextField: NSTextField {
+    var onEnterWindow: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { onEnterWindow?() }
+    }
+
     final class Editor: NSTextView {
         var onComposingChange: (() -> Void)?
 
