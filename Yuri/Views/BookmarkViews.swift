@@ -552,40 +552,113 @@ struct RowButton: View {
     }
 }
 
-/// Edits a name in place. Return commits, Escape cancels, clicking elsewhere commits.
-struct RenameField: View {
+/// Edits a name in place. Return, Tab and clicking anywhere else commit; Escape cancels.
+struct RenameField: NSViewRepresentable {
+    let text: String
     let onCommit: (String) -> Void
     let onCancel: () -> Void
-    @State private var text: String
-    @State private var isDone = false
-    @FocusState private var isFocused: Bool
 
-    init(text: String, onCommit: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
-        _text = State(initialValue: text)
-        self.onCommit = onCommit
-        self.onCancel = onCancel
+    func makeNSView(context: Context) -> NameTextField {
+        let field = NameTextField(string: text)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 13)
+        field.placeholderString = "Name"
+        field.setAccessibilityLabel("Name")
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.delegate = field
+        field.onFinish = { name in
+            if let name { onCommit(name) } else { onCancel() }
+        }
+        return field
     }
 
-    var body: some View {
-        TextField("Name", text: $text)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13))
-            .focused($isFocused)
-            .onSubmit { finish(commit: true) }
-            .onExitCommand { finish(commit: false) }
-            .onChange(of: isFocused) { _, focused in
-                if !focused { finish(commit: true) }
-            }
-            .onAppear {
-                // Focus after the row has been laid out.
-                DispatchQueue.main.async { isFocused = true }
-            }
+    func updateNSView(_ field: NameTextField, context: Context) {}
+}
+
+/// Most of the window (sidebar rows, empty space, toolbar) doesn't take keyboard focus, so
+/// clicking there never takes it from the field: the field watches for those clicks itself.
+/// It only watches: the click still does what it would have done.
+final class NameTextField: NSTextField, NSTextFieldDelegate {
+    /// Called once, with the name, or nil when cancelled.
+    var onFinish: ((String?) -> Void)?
+    private var clickMonitor: Any?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window, clickMonitor == nil, onFinish != nil else { return }
+        clickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            if let self, !self.isOwnClick(event) { self.finish() }
+            return event
+        }
+        // Another window or app.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowDidResignKey), name: NSWindow.didResignKeyNotification, object: window
+        )
+        // Focus after the row has been laid out.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.onFinish != nil else { return }
+            self.window?.makeFirstResponder(self)
+        }
     }
 
-    private func finish(commit: Bool) {
-        guard !isDone else { return }
-        isDone = true
-        commit ? onCommit(text) : onCancel()
+    /// The row went away (sidebar hidden, folder closed): what was typed is kept.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, let onFinish {
+            // Not in the middle of the view update that removes it.
+            self.onFinish = { name in DispatchQueue.main.async { onFinish(name) } }
+            finish()
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    @objc private func windowDidResignKey() { finish() }
+
+    func controlTextDidEndEditing(_ notification: Notification) {
+        finish(editor: notification.userInfo?["NSFieldEditor"] as? NSTextView)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)),
+             #selector(NSResponder.insertBacktab(_:)):
+            finish()
+        case #selector(NSResponder.cancelOperation(_:)):
+            finish(cancelled: true)
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// In the field, or just above or below it in its row.
+    private func isOwnClick(_ event: NSEvent) -> Bool {
+        event.window === window
+            && bounds.insetBy(dx: 0, dy: -SidebarRowMetrics.height / 4).contains(convert(event.locationInWindow, from: nil))
+    }
+
+    private func finish(cancelled: Bool = false, editor ending: NSTextView? = nil) {
+        guard let onFinish else { return }
+        self.onFinish = nil
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+
+        let editor = ending ?? currentEditor() as? NSTextView
+        // The editor's text includes a letter still being composed (Korean, Japanese…). It is
+        // kept as it stands, and the input method drops its copy so it can't add it again.
+        let name = editor?.string ?? stringValue
+        if let editor, editor.hasMarkedText() {
+            editor.unmarkText()
+            editor.inputContext?.discardMarkedText()
+        }
+        // Not when the focus is already on its way elsewhere.
+        if ending == nil, let editor, window?.firstResponder === editor { window?.makeFirstResponder(nil) }
+        onFinish(cancelled ? nil : name)
     }
 }
 

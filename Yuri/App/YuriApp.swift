@@ -166,6 +166,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         AutomationServer.shared.stop()
+        // A name still being typed in the sidebar is saved too.
+        store.window?.makeFirstResponder(nil)
         store.saveNow(waiting: true)
         for profile in store.profiles {
             profile.history.flushPendingSave()
