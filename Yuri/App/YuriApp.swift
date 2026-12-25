@@ -129,6 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             // Claude's own: the page script has reported it already, the menu would run it again.
             if NativeInput.isEcho(event), ShortcutRouter.isPageShortcut(event) { return nil }
+            // From any of Yuri's windows, or none in front.
+            if QuitGuard.handles(event) { return nil }
             // Only route events for browser windows (main, private, mini): not for Settings,
             // alerts or panels.
             guard self != nil, let window = event.window, window.isKeyWindow, !window.isSheet else { return event }

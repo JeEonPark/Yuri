@@ -95,6 +95,7 @@ final class BrowserSettings {
         static let externalLinks = "externalLinks"
         static let translationTarget = "translationTarget"
         static let automaticPictureInPicture = "automaticPictureInPicture"
+        static let asksBeforeQuitting = "asksBeforeQuitting"
     }
 
     /// Where links from other apps open (when Yuri is the default browser).
@@ -110,6 +111,11 @@ final class BrowserSettings {
     /// (and coming back puts it back), as in Arc.
     var automaticPictureInPicture: Bool {
         didSet { defaults.set(automaticPictureInPicture, forKey: Keys.automaticPictureInPicture) }
+    }
+
+    /// ⌘Q quits only when pressed twice (see QuitGuard).
+    var asksBeforeQuitting: Bool {
+        didSet { defaults.set(asksBeforeQuitting, forKey: Keys.asksBeforeQuitting) }
     }
 
     /// The language "Translate Page" translates into (a language identifier, e.g. "ko").
@@ -171,6 +177,10 @@ final class BrowserSettings {
         UserDefaults.standard.object(forKey: Keys.showsSearchSuggestions) as? Bool ?? true
     }
 
+    static var currentAsksBeforeQuitting: Bool {
+        UserDefaults.standard.object(forKey: Keys.asksBeforeQuitting) as? Bool ?? true
+    }
+
     init(remembersSiteZoom: Bool = true) {
         self.remembersSiteZoom = remembersSiteZoom
         searchEngine = SearchEngine.current
@@ -180,6 +190,7 @@ final class BrowserSettings {
         siteZoom = defaults.dictionary(forKey: Keys.siteZoom) as? [String: Double] ?? [:]
         translationTarget = defaults.string(forKey: Keys.translationTarget) ?? Self.defaultTranslationTarget
         automaticPictureInPicture = defaults.object(forKey: Keys.automaticPictureInPicture) as? Bool ?? true
+        asksBeforeQuitting = Self.currentAsksBeforeQuitting
         externalLinks = defaults.string(forKey: Keys.externalLinks).flatMap(ExternalLinkTarget.init(rawValue:)) ?? .miniWindow
     }
 
