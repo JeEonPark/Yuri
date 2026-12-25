@@ -5,34 +5,33 @@
 <h1 align="center">Yuri <sub><sup>유리</sup></sub></h1>
 
 <p align="center">
-  A see-through little browser for the Mac.<br>
-  <em>Yuri is Korean for glass.</em>
+  A Safari-based web browser for macOS.
 </p>
 
 <p align="center">
-  <a href="https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg"><strong>Download</strong></a> · <a href="#build-it-yourself">Build it yourself</a>
+  <a href="https://github.com/JeEonPark/Yuri/releases/latest/download/Yuri.dmg"><strong>Download</strong></a> · <a href="https://yuri.devjonny.me">Website</a>
+  · <a href="#build-it-yourself">Build it yourself</a>
   · macOS 26 or later
 </p>
 
 ---
 
-A native browser with vertical tabs and a lot of glass. **Built on WebKit, the same engine as
+A native Mac browser with vertical tabs and translucent windows. **Built on WebKit, the same engine as
 Safari**, so pages look and run as they do there, without another browser engine to download or
 keep in memory. Written in Swift, with no third-party packages.
 
-I made it because I wanted this exact browser, and I use it every day. It's one person's
-project, so expect a few smudges.
+Yuri is made by one person, who uses it every day. Expect some bugs.
 
 ## What's in it
 
-- **Tabs on the side.** Favorites, folders and bookmarks live with your tabs instead of in a separate menu.
+- **Vertical tabs.** Favorites, folders and bookmarks live with your tabs instead of in a separate menu.
 - **Profiles.** Work and personal keep their own sign-ins, tabs and color. Swipe the sidebar, or press ⌃1, ⌃2…
-- **⌘T for everything.** Open tabs, history, bookmarks and search in one place.
+- **One search field.** ⌘T searches open tabs, history, bookmarks and the web.
 - **Mini windows.** Links from other apps open in a small window for a quick look. ⌘O keeps the page.
-- **Calls that follow you.** Leave the tab and your call or video floats on top.
-- **Chrome extensions, on Safari's engine.** Open one in the Chrome Web Store and press *Add to Yuri*. Most work; not all.
-- **Translation on your Mac.** Whole pages, using Apple's on-device translation.
-- **Claude, if you want it.** [Claude Code](https://claude.com/claude-code) can work in the tabs you share, while you watch. Off until you turn it on.
+- **Floating calls and videos.** Leave the tab and your call or video stays in a small window on top.
+- **Chrome extensions.** Open one in the Chrome Web Store and press *Add to Yuri*. Most work; not all.
+- **Translation.** Whole pages, using Apple's on-device translation.
+- **Claude.** [Claude Code](https://claude.com/claude-code) can work in the tabs you share, while you watch. Off until you turn it on.
 
 ## Install
 

@@ -10,7 +10,7 @@ struct AboutView: View {
     @State private var line = 0
 
     private static let lines = [
-        "A see-through little browser for the Mac.",
+        "A Safari-based web browser for macOS.",
         "Handle with care.",
         "Wipe with a soft cloth.",
         "No Chromium was shattered.",
@@ -26,9 +26,6 @@ struct AboutView: View {
                 Text("Yuri").font(.system(size: 30, weight: .bold))
                 Text("유리").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
             }
-            Text("noun, Korean: glass")
-                .font(.system(size: 11)).italic()
-                .foregroundStyle(.tertiary)
 
             Text("Built on WebKit, Safari's engine")
                 .font(.system(size: 11))
