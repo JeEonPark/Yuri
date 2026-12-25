@@ -12,6 +12,14 @@ enum NativeInput {
     /// Claude's own key is on its way to the page (YuriWebView tells the person's by it).
     private(set) static var isPressing = false
 
+    /// Claude's key presses, while WebKit still has them.
+    private static let pressed = NSHashTable<NSEvent>(options: [.weakMemory, .objectPointerPersonality])
+
+    /// WebKit sends a key the page didn't use through the app, the very same event. Claude's went
+    /// straight to the page, so that is the first the app sees of it (see
+    /// ShortcutRouter.isPageShortcutEcho, for the person's).
+    static func isEcho(_ event: NSEvent) -> Bool { pressed.contains(event) }
+
     static func click(_ webView: WKWebView, at point: CGPoint, button: Button = .left, count: Int = 1,
                       modifiers: NSEvent.ModifierFlags = []) async {
         move(webView, to: point, modifiers: modifiers)
@@ -119,7 +127,12 @@ enum NativeInput {
             ) else { continue }
             isPressing = true
             defer { isPressing = false }
-            if type == .keyDown { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
+            if type == .keyDown {
+                pressed.add(event)
+                webView.keyDown(with: event)
+            } else {
+                webView.keyUp(with: event)
+            }
         }
         try? await Task.sleep(for: .milliseconds(30))
     }

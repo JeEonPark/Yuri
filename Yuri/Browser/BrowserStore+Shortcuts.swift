@@ -141,6 +141,21 @@ extension BrowserStore {
         return true
     }
 
+    /// A shortcut in a tab that isn't on show (see AutomationStage). Finding, printing, saving and
+    /// the inspector need a window the person sees: not there.
+    func performOffScreen(_ shortcut: PageShortcut, tab: BrowserTab) {
+        switch shortcut {
+        case .zoomIn, .zoomInShifted: zoom(by: 1, tab: tab)
+        case .zoomOut: zoom(by: -1, tab: tab)
+        case .actualSize: zoom(by: 0, tab: tab)
+        case .bookmark: toggleBookmark(for: tab)
+        case .back, .backArrow: tab.goBack()
+        case .forward, .forwardArrow: tab.goForward()
+        case .copyLink: copyCurrentLink(tab: tab)
+        case .find, .findNext, .findPrevious, .useSelectionForFind, .save, .print, .inspectElement: break
+        }
+    }
+
     // MARK: - Page actions
 
     // The page actions below act on the window's current tab, or on `tab` (a mini window's).

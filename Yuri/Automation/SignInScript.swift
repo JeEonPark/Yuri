@@ -32,6 +32,7 @@ enum SignInScript {
       const touched = new WeakSet();     // edited since the page came, by anyone
       const excused = new WeakMap();     // field → value the user let Claude go on with
       const typed = new Map();           // what password fields held: a field swapped in for one is known by it
+      const replaced = new Set();        // the same, before an untrusted event said it changed
       let excusedFocus = null, userFocus = null, lastGesture = -1e9, tainted = false;
 
       const TEXTUAL = new Set(['text', 'password', 'tel', 'number', 'email', 'search', 'url']);
@@ -47,7 +48,7 @@ enum SignInScript {
         if (passwords.has(el) || hints.includes('current-password')) return 'password';
         // new-password is also put on ordinary fields, to keep browsers from filling them.
         if (hints.includes('new-password') && /pass|pwd|비밀번호|パスワード|密码/i.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' '))) return 'password';
-        if (el.value && [...typed.values()].includes(el.value)) return 'password';
+        if (el.value && [...typed.values(), ...replaced].includes(el.value)) return 'password';
         const security = (el.ownerDocument.defaultView || window).getComputedStyle(el).webkitTextSecurity;
         return security && security !== 'none' ? 'password' : null;
       };
@@ -128,6 +129,8 @@ enum SignInScript {
       const post = () => webkit.messageHandlers.yuriSignIn.postMessage(snapshot());
       const seen = new WeakSet();
       const roots = new WeakSet();
+      // Untrusted events count: password managers fill fields with them. But the page can make
+      // them up as well, so they never end a pause or keep one from starting.
       const onEvent = event => {
         if (seen.has(event)) return;
         seen.add(event);
@@ -144,19 +147,22 @@ enum SignInScript {
         }
         if (type === 'focusout') {
           if (el === excusedFocus) excusedFocus = null;
-          if (el === userFocus) userFocus = null;
+          if (el === userFocus && event.isTrusted) userFocus = null;
           if (kindOf(el) || isLoginField(el)) setTimeout(post, 0);
           return;
         }
         const kind = kindOf(el);
         if (type === 'focusin') {
-          userFocus = performance.now() - lastGesture < 800 ? el : null;
+          const isRecent = performance.now() - lastGesture < 800;
+          if (event.isTrusted) userFocus = isRecent ? el : null;
+          else if (isRecent && el === activeField()) userFocus = el;
           if (kind || (userFocus && isLoginField(el))) post();
           return;
         }
         if (!kind) return;
         touched.add(el);
         excusedFocus = null;
+        if (!event.isTrusted && typed.has(el) && typed.get(el) !== el.value) replaced.add(typed.get(el));
         if (kind === 'password' && el.value.length >= 4) typed.set(el, el.value); else typed.delete(el);
         post();
       };
@@ -166,7 +172,7 @@ enum SignInScript {
       listen(window);
       document.addEventListener('visibilitychange', () => { if (kindOf(activeField())) post(); });
       // Back on a page left with the focus in the field: nobody is typing there now.
-      addEventListener('pagehide', () => { userFocus = null; lastGesture = -1e9; });
+      addEventListener('pagehide', event => { if (event.isTrusted) { userFocus = null; lastGesture = -1e9; } });
       addEventListener('pageshow', event => { if (event.persisted) post(); });
 
       const fieldsToKeep = () => {
@@ -205,7 +211,7 @@ enum SignInScript {
             const kind = kindOf(el);
             if (kind && (!codesOnly || kind === 'code')) excused.set(el, el.value);
           }, other => other.excuse(codesOnly));
-          if (!codesOnly) { excusedFocus = activeField(); userFocus = null; typed.clear(); }
+          if (!codesOnly) { excusedFocus = activeField(); userFocus = null; typed.clear(); replaced.clear(); }
           return snapshot();
         },
         // The other fields, to fill in again after a reload.

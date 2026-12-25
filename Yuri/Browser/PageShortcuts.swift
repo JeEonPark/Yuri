@@ -94,14 +94,17 @@ enum PageShortcut: String, CaseIterable {
             if (isEditable(document.activeElement)) return;
             const combo = event.code;
             window.addEventListener('keydown', (last) => {
-              if (last !== event || event.defaultPrevented) return;
+              // Untrusted: the page kept a real press from getting here and now sends it again.
+              if (last !== event || !event.isTrusted || event.defaultPrevented) return;
               event.preventDefault();
               // Held down, it's still one page.
               if (!event.repeat) report(combo, false);
             }, { once: true });
           };
           window.addEventListener('keydown', (event) => {
-            if (!event.metaKey || event.ctrlKey) return;
+            // Only real presses, not events a page makes up. (This world has its own view of the
+            // event: a page can't change what isTrusted says here.)
+            if (!event.isTrusted || !event.metaKey || event.ctrlKey) return;
             if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && !event.altKey) return arrow(event);
             if (event.repeat) return;
             const combo = (event.shiftKey ? 'shift+' : '') + (event.altKey ? 'alt+' : '') + event.code;
@@ -145,6 +148,11 @@ final class PageShortcutBridge: NSObject, WKScriptMessageHandler {
         // A mini window's page: the mini window acts on it.
         if let window = message.webView?.window, let mini = MiniBrowser.browser(for: window) {
             if mini.tab?.loadedWebView === message.webView { mini.perform(shortcut) }
+            return
+        }
+        // Claude's, in a tab the person isn't looking at: for that tab, not the one on show.
+        if let webView = message.webView, AutomationStage.contains(webView.window) {
+            if let tab = BrowserTab.owner(of: webView) { (tab.store ?? store)?.performOffScreen(shortcut, tab: tab) }
             return
         }
         // The window the page is in (every window's pages report here).

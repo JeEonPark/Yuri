@@ -83,6 +83,8 @@ enum ChallengePages {
     private static let handlerName = "yuriChallenge"
     private static let listener = """
     addEventListener('message', (event) => {
+      // One the page made up can claim any origin.
+      if (!event.isTrusted) return;
       const data = event.data;
       if (!data || typeof data !== 'object' || data.source !== 'cloudflare-challenge') return;
       let origin = '';
