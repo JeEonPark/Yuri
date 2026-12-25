@@ -39,6 +39,11 @@ final class AutomationTools {
 
     private static let localFileMessage = "Yuri doesn't open or show you files on this Mac. Ask the user if you need one."
 
+    private static let certificateMessage = """
+        This page warns that the site's certificate can't be trusted. Only the user can decide to visit it anyway: tell \
+        them, and don't try another way. You can still go back or open another page.
+        """
+
     private static let stoppedMessage = """
         The user pressed Stop in Yuri. Stop what you're doing, don't retry, and wait for the user's next instruction.
         """
@@ -443,6 +448,12 @@ final class AutomationTools {
         }
     }
 
+    /// "Visit This Site Anyway" is for the person alone: nothing that could press it runs there.
+    /// (What was already running when the warning came up: see BrowserTab.handleErrorPageAction.)
+    private func refuseOnCertificateWarning(_ tab: BrowserTab) throws {
+        if case .certificate = tab.errorPage?.kind { throw ToolError(Self.certificateMessage) }
+    }
+
     // MARK: - Mouse, keyboard, screen
 
     private func computer(_ arguments: [String: Any]) async throws -> ToolResult {
@@ -455,6 +466,7 @@ final class AutomationTools {
         case "wait": "Waiting"
         default: "Clicking"
         }
+        if !["screenshot", "zoom", "scroll", "wait"].contains(action) { try refuseOnCertificateWarning(tab) }
         return try await working(in: tab, label) {
             let webView = try await show(tab)
             switch action {
@@ -721,6 +733,7 @@ final class AutomationTools {
         guard let ref = arguments["ref"] as? String else { throw ToolError("Say which field (ref).") }
         guard let value = arguments["value"] else { throw ToolError("Give the value.") }
         let tab = try targetTab(arguments)
+        try refuseOnCertificateWarning(tab)
         return try await working(in: tab, "Typing") {
             let webView = try await show(tab)
             if let info = try? await PageAgent.call("pointOf", [ref], in: webView) as? [String: Any],
@@ -747,6 +760,7 @@ final class AutomationTools {
             throw ToolError("Give the code (text).")
         }
         let tab = try targetTab(arguments)
+        try refuseOnCertificateWarning(tab)
         return try await working(in: tab, "Running script") {
             let webView = try await page(of: tab)
             let body = try JavaScriptBody.make(from: code)
@@ -877,6 +891,7 @@ final class AutomationTools {
             throw ToolError("Can't read \(missing.path).")
         }
         let tab = try targetTab(arguments)
+        try refuseOnCertificateWarning(tab)
         return try await working(in: tab, "Choosing files") {
             let webView = try await show(tab)
             let (point, _) = try await point(arguments, in: webView)

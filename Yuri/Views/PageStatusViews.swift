@@ -66,7 +66,7 @@ struct PopupBlockedButton: View {
                 ForEach(Array(tab.blockedPopups.enumerated()), id: \.offset) { _, url in
                     if ["http", "https"].contains(url.scheme ?? "") {
                         Button(LinkStatusBubble.display(url)) {
-                            store.newTab(url: url, after: tab)
+                            store.newTab(url: url, after: tab, link: BrowserTab.linkRequest(url, from: tab.committedURL))
                         }
                     }
                 }

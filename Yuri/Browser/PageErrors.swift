@@ -175,6 +175,8 @@ extension BrowserTab {
             if loadedWebView?.canGoBack == true { goBack() } else { closeFromPage() }
         case "proceed":
             guard case .certificate(true) = page.kind, let key = page.certificateKey else { return }
+            // The person's click, not one of Claude's still on its way.
+            guard AutomationState.shared.activity[id] == nil else { return }
             // Trusted for this session only, like other browsers.
             profile?.certificateExceptions.insert(key)
             load(page.url)
