@@ -168,6 +168,11 @@ final class SignInGuard {
         return result
     }
 
+    /// Stop: no call waits for its page any longer, such as for a long script.
+    func cutAll() {
+        for cut in watches.values.flatMap({ Array($0.cuts.values) }) { cut() }
+    }
+
     /// Looks at the page itself, right before and right after a call: a password can be filled in
     /// without any sign. Throws if Claude has to stay out.
     func inspect(_ tab: BrowserTab, afterTyping: Bool = false) async throws {

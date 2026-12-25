@@ -8,10 +8,15 @@ struct ToolError: Error {
 }
 
 /// One Claude session (one connection): the profile it works in, so its next tabs open there
-/// too, whatever profile the person looks at meanwhile.
+/// too, whatever profile the person looks at meanwhile, and what it knows of Stop.
 @MainActor
 final class AutomationSession {
     weak var profile: Profile?
+    /// The last Stop it was told of (AutomationState.stopCount), and when a call was last refused.
+    var heardStops = 0
+    var lastRefusal = Date.distantPast
+    /// When it last had a call running.
+    var lastCall = Date.distantPast
     nonisolated init() {}
 }
 
@@ -21,6 +26,8 @@ final class AutomationTools {
     static let shared = AutomationTools()
     /// The session whose call is running.
     @TaskLocal static var session: AutomationSession?
+    /// AutomationState.stopCount when the running call began: Stop was pressed since if it differs.
+    @TaskLocal static var stopsBeforeCall = 0
 
     /// The main window's store: profiles and their tabs (set at launch).
     weak var mainStore: BrowserStore?
@@ -51,7 +58,22 @@ final class AutomationTools {
 
     func call(_ name: String, arguments: [String: Any]) async -> ToolResult {
         guard access.isEnabled else { return .error(AutomationCatalog.turnedOffMessage) }
-        guard state.admitsCall() else { return .error(Self.stoppedMessage) }
+        let session = Self.session ?? AutomationSession()
+        guard state.admitsCall(from: session) else { return stopped(session) }
+        session.lastCall = Date()
+        defer { session.lastCall = Date() }
+        let stops = state.stopCount
+        let result = await Self.$stopsBeforeCall.withValue(stops) { await run(name, arguments: arguments) }
+        // Whatever the call ended with (it may have finished anyway, or failed in its own words).
+        return state.stopCount == stops ? result : stopped(session)
+    }
+
+    private func stopped(_ session: AutomationSession) -> ToolResult {
+        state.noteRefusal(to: session)
+        return .error(Self.stoppedMessage)
+    }
+
+    private func run(_ name: String, arguments: [String: Any]) async -> ToolResult {
         do {
             switch name {
             case "tabs_context": return tabsContext()
@@ -75,7 +97,7 @@ final class AutomationTools {
         } catch let error as ToolError {
             return .error(error.message)
         } catch is CancellationError {
-            return .error(state.isStopped ? Self.stoppedMessage : "Cancelled.")
+            return .error("Cancelled.")
         } catch {
             return .error(Self.describe(error))
         }
