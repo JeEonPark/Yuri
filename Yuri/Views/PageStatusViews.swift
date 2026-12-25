@@ -29,12 +29,26 @@ struct LinkStatusBubble: View {
     }
 
     /// The whole address, without "https://", decoded so non-Latin addresses read well.
+    /// The site always comes first and as it is: a user name before it ("google.com%2F…@") is
+    /// left out, and only what follows the site is decoded.
     static func display(_ url: URL) -> String {
-        var text = url.absoluteString.removingPercentEncoding ?? url.absoluteString
-        for prefix in ["https://", "http://"] where text.hasPrefix(prefix) {
-            text.removeFirst(prefix.count)
+        var text = url.absoluteString
+        guard let scheme = ["https://", "http://"].first(where: { text.lowercased().hasPrefix($0) }) else {
+            return decoded(text)
         }
-        return text
+        text.removeFirst(scheme.count)
+        let end = text.firstIndex { "/?#".contains($0) } ?? text.endIndex
+        var site = text[..<end]
+        if let at = site.lastIndex(of: "@") { site = site[site.index(after: at)...] }
+        return site + decoded(String(text[end...]))
+    }
+
+    /// Percent-decoded, unless that brings in characters that can't be seen or that reorder
+    /// the text around them (right-to-left marks, line breaks).
+    private static func decoded(_ text: String) -> String {
+        guard let plain = text.removingPercentEncoding else { return text }
+        let hidden: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
+        return plain.unicodeScalars.contains { hidden.contains($0.properties.generalCategory) } ? text : plain
     }
 }
 

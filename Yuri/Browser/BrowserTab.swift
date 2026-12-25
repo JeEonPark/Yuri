@@ -95,6 +95,9 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored private var audioObservation: KeyPathObserver?
     /// The current navigation started from the address bar.
     @ObservationIgnored private var isTypedNavigation = false
+    /// The load Yuri itself started (typed, a bookmark…), until its page arrives: only its
+    /// address is shown before that (see `shownURL`).
+    @ObservationIgnored private var ownNavigation: WKNavigation?
     /// The current navigation opens the bookmark's own page; its result is the landing URL.
     @ObservationIgnored var isLoadingBookmarkPage = false
     /// A reopened tab's saved history and scroll position, restored when its web view is made.
@@ -160,9 +163,9 @@ final class BrowserTab: NSObject, Identifiable {
     /// next to it; a web page goes out with the profile's website languages.
     private func open(_ url: URL, in webView: WKWebView) {
         if url.isFileURL {
-            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            ownNavigation = webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
-            webView.load(request(for: url))
+            ownNavigation = webView.load(request(for: url))
         }
     }
 
@@ -376,7 +379,7 @@ final class BrowserTab: NSObject, Identifiable {
             changed.insert(.title)
             store?.scheduleSave(lazily: true)
         }
-        if let newURL = webView.url, newURL != url {
+        if let newURL = shownURL(of: webView), newURL != url {
             url = newURL
             changed.insert(.URL)
             store?.scheduleSave()
@@ -397,6 +400,25 @@ final class BrowserTab: NSObject, Identifiable {
         }
         let playing = (webView.value(forKey: "_isPlayingAudio") as? Bool) ?? false
         if playing != isPlayingAudio { isPlayingAudio = playing }
+    }
+
+    /// The address to show: the page's on screen. WebKit's `url` is already the next page's
+    /// while that one loads, so a page could go to a site that never answers and show its own
+    /// content under that site's address. The next address shows early only for a load Yuri
+    /// started, or when there is no page yet. (`_committedURL` is not public API; without it,
+    /// WebKit's `url`.)
+    private func shownURL(of webView: WKWebView) -> URL? {
+        guard ownNavigation == nil, webView.responds(to: NSSelectorFromString("_committedURL")),
+              let committed = webView.value(forKey: "_committedURL") as? URL else { return webView.url }
+        return committed
+    }
+
+    /// The page, or the one on its way in, is a file on this Mac (see ClaudeAccess).
+    var showsLocalFile: Bool {
+        let committed = _webView.flatMap {
+            $0.responds(to: NSSelectorFromString("_committedURL")) ? $0.value(forKey: "_committedURL") as? URL : nil
+        }
+        return [url, _webView?.url, committed].contains { $0?.scheme?.lowercased() == "file" }
     }
 
     private func updateFavicon(for webView: WKWebView) async {
@@ -470,9 +492,11 @@ extension BrowserTab: WKNavigationDelegate {
         // "Download Linked File", <a download>, blob: and data: downloads.
         if navigationAction.shouldPerformDownload { return allowsDownload() ? .download : .cancel }
         // Buttons on Yuri's error page: only a click on the error page itself (a page that
-        // opened this tab must not press "Visit This Site Anyway" by setting its address).
+        // opened this tab must not press "Visit This Site Anyway" by setting its address, or
+        // with a link of its own aimed at this tab).
         if let url = navigationAction.request.url, url.scheme == ErrorPage.actionScheme {
             if navigationAction.navigationType == .linkActivated, navigationAction.sourceFrame.isMainFrame,
+               navigationAction.sourceFrame.webView === webView, Self.isUserInitiated(navigationAction),
                errorPage != nil, !isLoadingErrorPage {
                 handleErrorPageAction(url)
             }
@@ -544,7 +568,14 @@ extension BrowserTab: WKNavigationDelegate {
         }
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        // The page went somewhere itself, in place of the load Yuri started.
+        if navigation !== ownNavigation { ownNavigation = nil }
+        syncState()
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if navigation === ownNavigation { ownNavigation = nil }
         syncState()
         // What this load was (typed, a bookmark's first page) doesn't apply to the next one.
         isTypedNavigation = false
@@ -557,6 +588,7 @@ extension BrowserTab: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        ownNavigation = nil
         markPaintedAfterCommit(webView)
         // The error page's own load keeps the error; any other page replaces it.
         if let errorNavigation, navigation === errorNavigation {

@@ -282,7 +282,11 @@ final class ProfileExtensions: NSObject {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try await CRXInstaller.install(id: webStoreID, into: download)
             // Checks it reads as an extension before replacing anything.
-            _ = try await WKWebExtension(resourceBaseURL: download)
+            let webExtension = try await WKWebExtension(resourceBaseURL: download)
+            // Everything its manifest asks for is granted when it loads: the person sees it first.
+            guard askUser("Add “\(Self.shortName(webExtension))” to Yuri?", detail: "It will be able to:",
+                          permissions: webExtension.requestedPermissions, sites: webExtension.allRequestedMatchPatterns.map(\.description),
+                          allow: "Add", deny: "Cancel") else { return }
             let previous = installed.first { $0.id == webStoreID }
             let isEnabled = previous?.isEnabled ?? true
             let destination = directory.appending(path: webStoreID)
@@ -452,6 +456,7 @@ final class ProfileExtensions: NSObject {
         for pattern in Self.closedToExtensions {
             context.setPermissionStatus(.deniedExplicitly, for: pattern)
         }
+        if let pattern = Self.extensionPages { context.setPermissionStatus(.deniedExplicitly, for: pattern) }
         // Sites where Cloudflare's check failed with Yuri's changes on (see ChallengePages).
         if let profile {
             for pattern in ChallengePages.plainPatterns(for: profile.id) {
@@ -466,6 +471,14 @@ final class ProfileExtensions: NSObject {
     static let closedToExtensions: [WKWebExtension.MatchPattern] = [
         "*://challenges.cloudflare.com/*",
     ].compactMap { try? WKWebExtension.MatchPattern(string: $0) }
+
+    /// Every extension's own pages (a password manager's list in a page, its popup in a tab).
+    /// "Every website" covers them in WebKit, so one extension could run scripts in another's
+    /// pages with all of that one's access. An extension's own pages stay open to itself.
+    static let extensionPages: WKWebExtension.MatchPattern? = {
+        WKWebExtension.MatchPattern.registerCustomURLScheme("webkit-extension")
+        return try? WKWebExtension.MatchPattern(string: "webkit-extension://*/*")
+    }()
 
     // MARK: - Records
 
@@ -622,8 +635,7 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
         for extensionContext: WKWebExtensionContext,
         completionHandler: @escaping (Set<WKWebExtension.Permission>, Date?) -> Void
     ) {
-        let names = permissions.map(\.rawValue).sorted()
-        let allowed = askUser(extensionContext, wants: names)
+        let allowed = askUser(extensionContext, permissions: permissions)
         completionHandler(allowed ? permissions : [], nil)
     }
 
@@ -634,8 +646,7 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
         for extensionContext: WKWebExtensionContext,
         completionHandler: @escaping (Set<URL>, Date?) -> Void
     ) {
-        let names = urls.compactMap { $0.host() }.sorted()
-        let allowed = askUser(extensionContext, wants: names)
+        let allowed = askUser(extensionContext, sites: urls.map { $0.host() ?? $0.absoluteString })
         completionHandler(allowed ? urls : [], nil)
     }
 
@@ -646,8 +657,7 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
         for extensionContext: WKWebExtensionContext,
         completionHandler: @escaping (Set<WKWebExtension.MatchPattern>, Date?) -> Void
     ) {
-        let names = matchPatterns.map(\.description).sorted()
-        let allowed = askUser(extensionContext, wants: names)
+        let allowed = askUser(extensionContext, sites: matchPatterns.map(\.description))
         completionHandler(allowed ? matchPatterns : [], nil)
     }
 
@@ -752,13 +762,61 @@ extension ProfileExtensions: WKWebExtensionControllerDelegate {
     }
 
     /// A plain confirmation for permissions an extension asks for while running.
-    private func askUser(_ context: WKWebExtensionContext, wants items: [String]) -> Bool {
+    private func askUser(_ context: WKWebExtensionContext, permissions: Set<WKWebExtension.Permission> = [], sites: [String] = []) -> Bool {
+        askUser("“\(Self.shortName(context.webExtension))” wants more access", detail: nil,
+                permissions: permissions, sites: sites, allow: "Allow", deny: "Don’t Allow")
+    }
+
+    /// Lists what an extension gets, and asks. Nothing is granted unless the person agrees.
+    private func askUser(_ title: String, detail: String?, permissions: Set<WKWebExtension.Permission>, sites: [String],
+                         allow: String, deny: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "“\(context.webExtension.displayName ?? "An extension")” wants more access"
-        alert.informativeText = items.prefix(8).joined(separator: "\n")
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Don’t Allow")
+        alert.messageText = title
+        let lines = Self.accessLines(permissions: permissions.map(\.rawValue), sites: sites)
+        alert.informativeText = lines.isEmpty ? "It doesn’t ask for any access."
+            : ((detail.map { [$0] } ?? []) + lines.map { "• " + $0 }).joined(separator: "\n")
+        alert.addButton(withTitle: allow)
+        alert.addButton(withTitle: deny)
         return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// The extension's own name, on one line and not long enough to push the rest away.
+    private static func shortName(_ webExtension: WKWebExtension) -> String {
+        let name = (webExtension.displayName ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !name.isEmpty else { return "An extension" }
+        return name.count > 60 ? name.prefix(60) + "…" : name
+    }
+
+    /// Permissions in words, the most far-reaching first.
+    private nonisolated static let permissionPhrases: [(names: Set<String>, phrase: String)] = [
+        (["nativeMessaging"], "Talk to apps on your Mac"),
+        (["cookies"], "Read and change cookies, which keep you signed in"),
+        (["tabs", "webNavigation"], "See the pages you open"),
+        (["webRequest", "webRequestBlocking", "declarativeNetRequestFeedback", "declarativeNetRequestWithHostAccess"], "See or change what pages load"),
+        (["declarativeNetRequest"], "Block content on pages"),
+        (["clipboardWrite"], "Change what you copied"),
+    ]
+
+    /// What an extension asks for, a line each. Every site comes first, and nothing is left out
+    /// without saying so: a long list must not hide it.
+    nonisolated static func accessLines(permissions: [String], sites: [String]) -> [String] {
+        var lines: [String] = []
+        if sites.contains(where: { $0 == "<all_urls>" || $0.contains("://*/") }) {
+            lines.append("Read and change every website you visit")
+        } else if !sites.isEmpty {
+            // "*://*.example.com/*" reads as "*.example.com".
+            let hosts = Set(sites.map { site in
+                String((site.range(of: "://").map { site[$0.upperBound...] } ?? site[...]).prefix { $0 != "/" })
+            }).sorted()
+            lines.append("Read and change " + hosts.prefix(5).joined(separator: ", ") + (hosts.count > 5 ? " and \(hosts.count - 5) more sites" : ""))
+        }
+        var rest = Set(permissions)
+        for (names, phrase) in permissionPhrases where !rest.isDisjoint(with: names) {
+            lines.append(phrase)
+            rest.subtract(names)
+        }
+        if !rest.isEmpty { lines.append("Also: " + rest.sorted().joined(separator: ", ")) }
+        return lines
     }
 }
 

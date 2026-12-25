@@ -59,8 +59,16 @@ final class AutomationState {
         let cancels = onStop
         onStop = []
         for cancel in cancels { cancel() }
+        endAll()
+    }
+
+    /// Nothing is Claude's any more (Stop, or Claude was turned off).
+    func endAll() {
         for id in Array(activeTabs.keys) { end(id) }
     }
+
+    /// The running call should go no further: Stop, Claude turned off, or the call cancelled.
+    var shouldHalt: Bool { isStopped || !ClaudeAccess.shared.isEnabled || Task.isCancelled }
 
     /// A call starts working in `tab`.
     func begin(_ tab: BrowserTab, _ what: String) {

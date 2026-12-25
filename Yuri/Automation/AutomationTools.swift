@@ -37,6 +37,8 @@ final class AutomationTools {
         shared with you automatically. Or ask the user to share this one. Don't try to get around this.
         """
 
+    private static let localFileMessage = "Yuri doesn't open or show you files on this Mac. Ask the user if you need one."
+
     private static let stoppedMessage = """
         The user pressed Stop in Yuri. Stop what you're doing, don't retry, and wait for the user's next instruction.
         """
@@ -121,7 +123,7 @@ final class AutomationTools {
             guard let tab = tab(numbered: number) else {
                 throw ToolError("There's no tab \(number) now. Call tabs_context for the current tabs.")
             }
-            guard access.canSee(tab) else { throw ToolError(Self.notSharedMessage) }
+            guard access.canSee(tab) else { throw ToolError(tab.showsLocalFile ? Self.localFileMessage : Self.notSharedMessage) }
             return tab
         }
         guard let tab = frontStore?.selectedTab else {
@@ -196,6 +198,7 @@ final class AutomationTools {
         Self.session?.profile = tab.profile
         startRecordingRequests(tab)
         let result = try await body()
+        guard !tab.showsLocalFile else { throw ToolError(Self.localFileMessage) }
         guard access.canSee(tab) else {
             throw ToolError("The user just stopped sharing this tab with you, so there's nothing to show. Stop working in it.")
         }
@@ -401,6 +404,8 @@ final class AutomationTools {
         guard let target = (arguments["url"] as? String)?.trimmingCharacters(in: .whitespaces), !target.isEmpty else {
             throw ToolError("Give a url (or back, forward, reload).")
         }
+        // Before a tab is opened for it.
+        if case .open(let url)? = AddressResolver.suggestion(for: target), url.scheme?.lowercased() == "file" { throw ToolError(Self.localFileMessage) }
         let tab: BrowserTab
         var note = ""
         // No tab given and the user's tab isn't Claude's to use: Claude gets a tab of its own.
@@ -610,6 +615,7 @@ final class AutomationTools {
         }
         let lines = text.components(separatedBy: "\n")
         for (index, line) in lines.enumerated() {
+            guard !state.shouldHalt, access.canSee(tab) else { throw CancellationError() }
             if index > 0 { await NativeInput.press("Enter", in: webView) }
             if !line.isEmpty { NativeInput.insert(line, into: webView) }
         }
@@ -909,7 +915,7 @@ final class AutomationTools {
         repeat {
             let step = min(remaining, 100)
             try await Task.sleep(for: .milliseconds(step))
-            if state.isStopped { throw CancellationError() }
+            if state.shouldHalt { throw CancellationError() }
             remaining -= step
         } while remaining > 0
     }
@@ -947,7 +953,9 @@ final class AutomationTools {
     /// What the address bar would open for the text: a URL, or a search.
     private static func url(from text: String, store: BrowserStore) throws -> URL {
         switch AddressResolver.suggestion(for: text) {
-        case .open(let url): return url
+        case .open(let url):
+            guard url.scheme?.lowercased() != "file" else { throw ToolError(localFileMessage) }
+            return url
         case .search(_, let url): return url
         case nil: throw ToolError("Couldn't make a URL of \(quoted(text)).")
         }
