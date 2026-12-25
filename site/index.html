@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-release="soon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Yuri — a see-through little browser for the Mac</title>
+<meta name="description" content="A native macOS browser built on WebKit, with vertical tabs and a lot of glass. Open source, with no account and no analytics.">
+<meta name="theme-color" content="#e9edf3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161c27" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://yuri.devjonny.me/">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yuri">
+<meta property="og:url" content="https://yuri.devjonny.me/">
+<meta property="og:title" content="Yuri 유리">
+<meta property="og:description" content="A see-through little browser for the Mac. 속이 비치는 작은 맥 브라우저.">
+<meta property="og:image" content="https://yuri.devjonny.me/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Yuri icon, two overlapping panes of glass, beside the name Yuri 유리">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main"><span lang="ko">본문으로 건너뛰기</span><span lang="en">Skip to content</span></a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#main"><img src="img/icon.png" width="36" height="36" alt="">Yuri</a>
+    <nav>
+      <a href="#features"><span lang="ko">기능</span><span lang="en">Features</span></a>
+      <a href="#privacy"><span lang="ko">개인정보</span><span lang="en">Privacy</span></a>
+      <a href="#install"><span lang="ko">설치</span><span lang="en">Install</span></a>
+    </nav>
+    <div class="languages" role="group" aria-label="Language 언어">
+      <!-- Not lang="…": that would hide the other language's button. -->
+      <button type="button" data-set-lang="ko" aria-pressed="false">한국어</button>
+      <button type="button" data-set-lang="en" aria-pressed="true">English</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div class="wrap hero">
+    <div>
+      <h1><span lang="ko">속이 비치는 작은 맥 브라우저</span><span lang="en">A see-through little browser for the Mac</span></h1>
+      <p class="lead" lang="ko">Yuri는 한국어 ‘유리’입니다. 탭은 옆에 세로로 놓이고, 창은 유리처럼 비칩니다. Safari와 같은 엔진인 WebKit으로 만들어 페이지도 Safari에서처럼 보이고 움직입니다.</p>
+      <p class="lead" lang="en">Yuri is Korean for glass. Tabs sit on the side, and the window lets the light through. It’s built on WebKit, the same engine as Safari, so pages look and run as they do there.</p>
+      <div class="actions">
+        <!-- site.js makes this a link when DOWNLOAD_READY is true in config.js. -->
+        <a class="button main" id="download" role="link" aria-disabled="true">
+          <span data-when="soon"><span lang="ko">다운로드 곧 공개</span><span lang="en">Download coming soon</span></span>
+          <span data-when="ready"><span lang="ko">Mac용 Yuri 다운로드</span><span lang="en">Download Yuri for Mac</span></span>
+        </a>
+        <a class="button" href="https://github.com/JeEonPark/Yuri"><span lang="ko">GitHub에서 보기</span><span lang="en">View on GitHub</span></a>
+      </div>
+      <p class="needs"><span lang="ko">macOS 26 이상 · MIT 라이선스 오픈 소스</span><span lang="en">macOS 26 or later · Open source, MIT license</span></p>
+    </div>
+    <div class="glass" aria-hidden="true"><b>유리</b><i class="pane back"></i><i class="pane front"></i></div>
+  </div>
+
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title"><span lang="ko">주요 기능</span><span lang="en">What’s in it</span></h2>
+      <ul class="features">
+        <li>
+          <h3><span lang="ko">옆에 놓인 탭</span><span lang="en">Tabs on the side</span></h3>
+          <p lang="ko">즐겨찾기, 폴더, 북마크가 별도 메뉴가 아니라 탭과 한자리에 있습니다.</p>
+          <p lang="en">Favorites, folders and bookmarks live with your tabs instead of in a separate menu.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">프로필</span><span lang="en">Profiles</span></h3>
+          <p lang="ko">업무용과 개인용이 로그인, 탭, 색을 따로 가집니다. 사이드바를 쓸어 넘기거나 <kbd>⌃1</kbd> <kbd>⌃2</kbd>로 바꿉니다.</p>
+          <p lang="en">Work and personal keep their own sign-ins, tabs and color. Swipe the sidebar, or press <kbd>⌃1</kbd> <kbd>⌃2</kbd>.</p>
+        </li>
+        <li>
+          <h3><span lang="ko"><kbd>⌘T</kbd> 하나로 찾기</span><span lang="en"><kbd>⌘T</kbd> for everything</span></h3>
+          <p lang="ko">열린 탭, 방문 기록, 북마크, 웹 검색을 한곳에서 찾습니다.</p>
+          <p lang="en">Open tabs, history, bookmarks and search in one place.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">미니 창</span><span lang="en">Mini windows</span></h3>
+          <p lang="ko">다른 앱에서 누른 링크를 작은 창에서 잠깐 볼 수 있습니다. 계속 볼 페이지는 <kbd>⌘O</kbd>로 Yuri에 옮깁니다.</p>
+          <p lang="en">Links from other apps open in a small window for a quick look. <kbd>⌘O</kbd> keeps the page.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">따라오는 통화와 영상</span><span lang="en">Calls that follow you</span></h3>
+          <p lang="ko">다른 탭으로 옮기면 통화나 재생 중인 영상이 작은 창으로 맨 위에 떠 있습니다.</p>
+          <p lang="en">Leave the tab and your call or video floats on top.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">Safari 엔진에서 쓰는 Chrome 확장 프로그램</span><span lang="en">Chrome extensions, on Safari’s engine</span></h3>
+          <p lang="ko">Chrome 웹 스토어에서 확장 프로그램을 열고 ‘Add to Yuri’를 누르세요. 대부분 작동하지만 전부는 아닙니다.</p>
+          <p lang="en">Open one in the Chrome Web Store and press “Add to Yuri”. Most work; not all.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">맥 안에서 하는 번역</span><span lang="en">Translation on your Mac</span></h3>
+          <p lang="ko">Apple의 기기 내 번역으로 페이지 전체를 번역합니다.</p>
+          <p lang="en">Whole pages, using Apple’s on-device translation.</p>
+        </li>
+        <li>
+          <h3><span lang="ko">원할 때만, Claude</span><span lang="en">Claude, if you want it</span></h3>
+          <p lang="ko"><a href="https://claude.com/claude-code">Claude Code</a>가 내가 공유한 탭에서 작업하고, 나는 그 모습을 볼 수 있습니다. 직접 켜기 전에는 꺼져 있습니다.</p>
+          <p lang="en"><a href="https://claude.com/claude-code">Claude Code</a> can work in the tabs you share, while you watch. Off until you turn it on.</p>
+        </li>
+      </ul>
+      <div class="note">
+        <h3><span lang="ko">미리 알아 두세요</span><span lang="en">Good to know</span></h3>
+        <p lang="ko">한 사람이 직접 쓰려고 만들어 매일 쓰는 브라우저라 군데군데 얼룩이 있을 수 있습니다. 앱의 메뉴와 설정은 영어입니다. 일부 기능은 공개 API가 아닌 WebKit 인터페이스를 써서, macOS 업데이트 후 작동하지 않을 수 있습니다.</p>
+        <p lang="en">Yuri is one person’s project, made for daily use, so expect a few smudges. Its menus and settings are in English. Some features rely on WebKit interfaces that aren’t public API, so a macOS update can break them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <h2 id="privacy-title"><span lang="ko">계정도, 분석 도구도, 자체 서버도 없습니다</span><span lang="en">No account, no analytics, no server of its own</span></h2>
+      <h3 class="list-title"><span lang="ko">방문하는 페이지 말고 Yuri가 연결하는 곳</span><span lang="en">Besides the pages you visit, Yuri contacts</span></h3>
+      <dl class="contacts">
+        <div>
+          <dt><span lang="ko">검색 엔진</span><span lang="en">Your search engine</span></dt>
+          <dd><span lang="ko">입력하는 동안 검색어를 제안할 때. 설정의 General에서 끌 수 있습니다.</span><span lang="en">For suggestions as you type. You can turn this off in Settings → General.</span></dd>
+        </div>
+        <div>
+          <dt>GitHub</dt>
+          <dd><span lang="ko">하루 한 번 새 버전이 있는지 확인할 때, 그리고 내가 업데이트를 받겠다고 했을 때. 자동 확인은 설정의 General에서 끌 수 있습니다.</span><span lang="en">Once a day to ask for the latest version, and when you choose to download an update. You can turn the daily check off in Settings → General.</span></dd>
+        </div>
+        <div>
+          <dt><span lang="ko">Chrome 웹 스토어</span><span lang="en">The Chrome Web Store</span></dt>
+          <dd><span lang="ko">확장 프로그램을 추가할 때.</span><span lang="en">When you add an extension.</span></dd>
+        </div>
+        <div>
+          <dt><span lang="ko">휴대폰의 패스키 중계 서버</span><span lang="en">Your phone’s passkey relay</span></dt>
+          <dd><span lang="ko">휴대폰에 있는 패스키로 로그인할 때. Google 또는 Apple의 서버입니다.</span><span lang="en">Google’s or Apple’s, when you sign in with a passkey on your phone.</span></dd>
+        </div>
+      </dl>
+      <div class="note">
+        <h3><span lang="ko">Claude를 켰을 때</span><span lang="en">When Claude is on</span></h3>
+        <p lang="ko">Claude는 내가 공유한 탭과 Claude가 직접 연 탭만 봅니다. 개인정보 보호 창은 공유되지 않습니다. 켜 둔 동안에는 이 맥에서 내 계정으로 실행 중인 다른 프로그램도 같은 방법으로 Yuri에 연결할 수 있으니, 쓰지 않는다면 꺼 두세요.</p>
+        <p lang="en">Claude sees only the tabs you share and the ones it opens itself. Private windows are never shared. While this is on, programs running under your account on this Mac can connect to Yuri the same way Claude does. Leave it off if you don’t use it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title"><span lang="ko">설치</span><span lang="en">Install</span></h2>
+      <p class="intro"><span lang="ko">macOS 26 이상이 필요합니다.</span><span lang="en">You need macOS 26 or later.</span></p>
+      <div class="install">
+        <div>
+          <h3><span lang="ko">다운로드해서 설치</span><span lang="en">From the download</span></h3>
+          <p data-when="soon"><span lang="ko">첫 다운로드를 준비하고 있습니다. 공개되면 이렇게 설치합니다. 그 전에는 아래 방법으로 직접 빌드할 수 있습니다.</span><span lang="en">The first download is on its way. Once it’s out, this is how it goes. Until then, you can build Yuri yourself, below.</span></p>
+          <ol lang="ko">
+            <li>Yuri.dmg를 내려받아 엽니다.</li>
+            <li>Yuri를 응용 프로그램 폴더로 끌어다 놓습니다.</li>
+            <li>응용 프로그램 폴더에서 Yuri를 엽니다.</li>
+          </ol>
+          <ol lang="en">
+            <li>Download Yuri.dmg and open it.</li>
+            <li>Drag Yuri to the Applications folder.</li>
+            <li>Open Yuri from Applications.</li>
+          </ol>
+        </div>
+        <div>
+          <h3><span lang="ko">업데이트</span><span lang="en">Updates</span></h3>
+          <p lang="ko">하루 한 번 새 버전이 있는지 확인하고, 사용자가 허락하면 받습니다. 그 전에는 아무것도 내려받지 않습니다.</p>
+          <p lang="en">Yuri checks for a new version once a day and downloads it only when you say so.</p>
+          <p lang="ko">받은 앱은 같은 개발자가 서명했는지 확인한 뒤, Yuri를 종료할 때 새 버전으로 바뀝니다.</p>
+          <p lang="en">It makes sure the new app is signed by the same developer, then swaps it in when Yuri quits.</p>
+        </div>
+        <div class="wide">
+          <h3 id="build-title"><span lang="ko">직접 빌드</span><span lang="en">Build it yourself</span></h3>
+          <p><span lang="ko">Xcode 26과 <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>이 필요합니다. 마지막 명령은 완성된 앱이 있는 폴더를 엽니다.</span><span lang="en">You need Xcode 26 and <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>. The last command opens the folder with the finished app.</span></p>
+          <pre tabindex="0" role="region" aria-labelledby="build-title"><code>git clone https://github.com/JeEonPark/Yuri.git
+cd Yuri
+xcodegen generate
+xcodebuild -project Yuri.xcodeproj -scheme Yuri -configuration Release \
+  -derivedDataPath build.noindex CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+open build.noindex/Build/Products/Release</code></pre>
+          <p><span lang="ko">직접 빌드한 앱은 스스로 업데이트하지 않습니다.</span><span lang="en">A copy you build yourself doesn’t update itself.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/JeEonPark/Yuri">GitHub</a></li>
+      <li><a href="https://github.com/JeEonPark/Yuri/blob/main/LICENSE"><span lang="ko">MIT 라이선스</span><span lang="en">MIT license</span></a></li>
+      <li><a href="https://devjonny.me"><span lang="ko">도쿄에서 DevJonny가 만듦</span><span lang="en">Made in Tokyo by DevJonny</span></a></li>
+    </ul>
+    <p><span lang="ko">Yuri는 Apple, Google, Anthropic과 관련이 없습니다. 이 페이지에도 분석 도구가 없습니다.</span><span lang="en">Yuri isn’t affiliated with Apple, Google or Anthropic. This page has no analytics either.</span></p>
+  </div>
+</footer>
+</body>
+</html>
