@@ -81,7 +81,18 @@ ditto build.noindex/rel/signed/Yuri.app $APP
 # The app's ticket travels inside both downloads.
 ditto -c -k --keepParent $APP $OUT/Yuri.zip
 ln -s /Applications $OUT/dmg/Applications
-hdiutil create -quiet -volname Yuri -srcfolder $OUT/dmg -format UDZO $OUT/Yuri.dmg
+# How its window looks: a picture and a Finder layout, copied as they are (see scripts/dmg).
+mkdir $OUT/dmg/.background
+cp scripts/dmg/background.tiff $OUT/dmg/.background/
+cp scripts/dmg/DS_Store $OUT/dmg/.DS_Store
+cp $APP/Contents/Resources/AppIcon.icns $OUT/dmg/.VolumeIcon.icns
+# The volume only shows its icon with a flag that has to be set on the volume itself.
+hdiutil create -quiet -volname Yuri -srcfolder $OUT/dmg -format UDRW $OUT/rw.dmg
+hdiutil attach -quiet -nobrowse -mountpoint $OUT/volume $OUT/rw.dmg
+xcrun SetFile -a C $OUT/volume
+hdiutil detach -quiet $OUT/volume || { sleep 2; hdiutil detach -quiet -force $OUT/volume; }
+hdiutil convert -quiet $OUT/rw.dmg -format UDZO -o $OUT/Yuri.dmg
+rm $OUT/rw.dmg
 
 # The app as people will get it: whole, universal, signed by the team, and opened by macOS.
 check() {
