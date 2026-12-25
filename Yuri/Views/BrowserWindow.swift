@@ -106,6 +106,7 @@ struct BrowserWindow: View {
             if store.primary == nil, !store.isPrivate, !Self.didReopenWindows {
                 Self.didReopenWindows = true
                 for id in store.windowsToReopen { WindowOpener.openNewWindow(id: id) }
+                if Welcome.takeFirstLaunch() { openWindow(id: Welcome.windowID) }
             }
         }
         .onDisappear {

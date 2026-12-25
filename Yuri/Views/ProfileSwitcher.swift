@@ -206,27 +206,44 @@ struct ProfileAppearanceFields: View {
                 }
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 6), count: 6), spacing: 8) {
-                ForEach(ProfileTint.pickerOrder, id: \.self) { item in
-                    Button {
-                        tint = item
-                    } label: {
-                        Circle()
-                            .fill(item.color)
-                            .frame(width: 20, height: 20)
-                            .overlay {
-                                Circle().strokeBorder(.white, lineWidth: item == tint ? 2 : 0)
-                            }
-                            .frame(width: 30, height: 24)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            ProfileTintPicker(tint: $tint)
 
             AppearanceSlider(title: "Transparency", low: "Opaque", high: "Clear", value: $glass, tint: tint.color)
             AppearanceSlider(title: "Blur", low: "Sharp", high: "Frosted", value: $blur, tint: tint.color)
             AppearanceSlider(title: "Color", low: "Light", high: "Strong", value: $colorStrength, tint: tint.color, mark: 0.5)
+        }
+    }
+}
+
+/// The colors a profile can have (its form, and Welcome).
+struct ProfileTintPicker: View {
+    @Binding var tint: ProfileTint
+    var columns = 6
+    var spacing: CGFloat = 6
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: spacing), count: columns), spacing: 8) {
+            ForEach(ProfileTint.pickerOrder, id: \.self) { item in
+                Button {
+                    tint = item
+                } label: {
+                    Circle()
+                        .fill(item.color)
+                        .frame(width: 20, height: 20)
+                        .overlay {
+                            Circle().strokeBorder(.white, lineWidth: item == tint ? 2 : 0)
+                        }
+                        .overlay {
+                            // White alone is lost on light glass.
+                            Circle().inset(by: -1).stroke(.primary.opacity(item == tint ? 0.6 : 0), lineWidth: 1.5)
+                        }
+                        .frame(width: 30, height: 24)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue.capitalized)
+                .accessibilityAddTraits(item == tint ? .isSelected : [])
+            }
         }
     }
 }

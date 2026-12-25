@@ -23,10 +23,16 @@ struct BrowserCommands: Commands {
     /// window's current tab).
     private var miniTab: BrowserTab? { mini?.tab ?? callTab }
 
-    /// Commands about the main window's tabs, run from a mini window: the main window comes
+    /// About or Welcome is in front.
+    private var isInfoWindowInFront: Bool {
+        guard let id = NSApp.keyWindow?.identifier?.rawValue else { return false }
+        return id.hasPrefix(AboutView.windowID) || id.hasPrefix(Welcome.windowID)
+    }
+
+    /// Commands about the main window's tabs, run from another kind of window: the main window comes
     /// forward first, so what they do is seen.
     private func inMainWindow(_ action: () -> Void) {
-        if mini != nil || callTab != nil { WindowOpener.showMainWindow(of: mainStore) }
+        if mini != nil || callTab != nil || isInfoWindowInFront { WindowOpener.showMainWindow(of: mainStore) }
         action()
     }
 
@@ -57,7 +63,7 @@ struct BrowserCommands: Commands {
             Button("Close Tab") {
                 // A floating call or picture-in-picture window in front closes itself, not a tab.
                 if let mini { mini.window?.close() }
-                else if NSApp.keyWindow?.identifier?.rawValue.hasPrefix(AboutView.windowID) == true { NSApp.keyWindow?.close() }
+                else if isInfoWindowInFront { NSApp.keyWindow?.close() }
                 else if DocumentPiPWindow.shared.owns(NSApp.keyWindow) { DocumentPiPWindow.shared.close() }
                 else if callTab != nil { CallWindow.shared.putBack() }
                 else { store.closeSelectedTabOrWindow() }
@@ -197,6 +203,7 @@ struct BrowserCommands: Commands {
             }
             .keyboardShortcut("/")
             Divider()
+            Button("Welcome to Yuri") { openWindow(id: Welcome.windowID) }
             Button("Yuri Help") { mainStore.openInMainWindow(AppInfo.help) }
             Button("What's New") { mainStore.openInMainWindow(AppInfo.releases) }
             Button("Report a Problem…") { mainStore.openInMainWindow(AppInfo.newIssue) }

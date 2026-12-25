@@ -34,28 +34,12 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @Environment(BrowserStore.self) private var store
-    @State private var isDefaultBrowser = DefaultBrowser.isDefault
-    @State private var isAsking = false
 
     var body: some View {
         @Bindable var settings = store.settings
         Form {
             Section {
-                LabeledContent("Default web browser") {
-                    if isDefaultBrowser {
-                        Label("Yuri", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Button("Make Yuri the Default") {
-                            isAsking = true
-                            Task {
-                                isDefaultBrowser = await DefaultBrowser.makeDefault()
-                                isAsking = false
-                            }
-                        }
-                        .disabled(isAsking)
-                    }
-                }
+                DefaultBrowserRow()
                 Picker("Open links from other apps in", selection: $settings.externalLinks) {
                     ForEach(ExternalLinkTarget.allCases) { target in
                         Text(target.name).tag(target)
@@ -108,6 +92,30 @@ struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .frame(height: 460)
+    }
+}
+
+/// Whether Yuri is the default browser, and the button to make it so (Settings and Welcome).
+struct DefaultBrowserRow: View {
+    @State private var isDefaultBrowser = DefaultBrowser.isDefault
+    @State private var isAsking = false
+
+    var body: some View {
+        LabeledContent("Default web browser") {
+            if isDefaultBrowser {
+                Label("Yuri", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Make Yuri the Default") {
+                    isAsking = true
+                    Task {
+                        isDefaultBrowser = await DefaultBrowser.makeDefault()
+                        isAsking = false
+                    }
+                }
+                .disabled(isAsking)
+            }
+        }
         // The choice can also change in System Settings.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             isDefaultBrowser = DefaultBrowser.isDefault
@@ -567,7 +575,7 @@ struct SitePermissionsSection: View {
     }
 }
 
-private extension Text {
+extension Text {
     func settingsFootnote() -> some View {
         font(.footnote).foregroundStyle(.secondary)
     }

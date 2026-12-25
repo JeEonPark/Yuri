@@ -14,7 +14,7 @@ struct AutomationOverlay: View {
     var body: some View {
         if state.isActive(tab) {
             ZStack(alignment: .topLeading) {
-                Outline(isWorking: state.activity[tab.id] != nil)
+                ClaudeOutline(isWorking: state.activity[tab.id] != nil)
                 if let point = state.cursor[tab.id] {
                     ClaudeCursor(clicks: state.clicks[tab.id] ?? 0)
                         .position(point)
@@ -24,7 +24,7 @@ struct AutomationOverlay: View {
             }
             .allowsHitTesting(false)
             .overlay(alignment: .top) {
-                StatusPill(activity: state.activity[tab.id]) { state.stop() }
+                ClaudeStatusPill(activity: state.activity[tab.id]) { state.stop() }
                     .padding(.top, 12)
             }
             .transition(.opacity.animation(.smooth(duration: 0.18)))
@@ -32,8 +32,10 @@ struct AutomationOverlay: View {
     }
 }
 
-private struct Outline: View {
+struct ClaudeOutline: View {
     let isWorking: Bool
+    /// Breathes for as long as it shows.
+    var glows = true
     @State private var glow = false
 
     var body: some View {
@@ -47,6 +49,7 @@ private struct Outline: View {
                 .stroke(Color.claude.opacity(isWorking ? 1 : 0.85), lineWidth: 8)
         }
             .onAppear {
+                guard glows else { return }
                 withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { glow = true }
             }
     }
@@ -70,7 +73,7 @@ private struct Pointer: Shape {
 }
 
 /// An arrow pointer in Claude's color; each click sends out a ring.
-private struct ClaudeCursor: View {
+struct ClaudeCursor: View {
     let clicks: Int
     @State private var ripple = false
 
@@ -97,7 +100,7 @@ private struct ClaudeCursor: View {
     }
 }
 
-private struct StatusPill: View {
+struct ClaudeStatusPill: View {
     let activity: String?
     let stop: () -> Void
 
