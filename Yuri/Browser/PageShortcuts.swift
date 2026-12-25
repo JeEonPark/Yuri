@@ -94,14 +94,17 @@ enum PageShortcut: String, CaseIterable {
             if (isEditable(document.activeElement)) return;
             const combo = event.code;
             window.addEventListener('keydown', (last) => {
-              if (last !== event || event.defaultPrevented) return;
+              // Untrusted: the page kept a real press from getting here and now sends it again.
+              if (last !== event || !event.isTrusted || event.defaultPrevented) return;
               event.preventDefault();
               // Held down, it's still one page.
               if (!event.repeat) report(combo, false);
             }, { once: true });
           };
           window.addEventListener('keydown', (event) => {
-            if (!event.metaKey || event.ctrlKey) return;
+            // Only real presses, not events a page makes up. (This world has its own view of the
+            // event: a page can't change what isTrusted says here.)
+            if (!event.isTrusted || !event.metaKey || event.ctrlKey) return;
             if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && !event.altKey) return arrow(event);
             if (event.repeat) return;
             const combo = (event.shiftKey ? 'shift+' : '') + (event.altKey ? 'alt+' : '') + event.code;
