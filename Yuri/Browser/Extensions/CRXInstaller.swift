@@ -5,6 +5,7 @@ enum CRXInstaller {
     enum InstallError: LocalizedError {
         case invalidInput
         case downloadFailed(String)
+        case notOffered
         case notACRX
         case unzipFailed
 
@@ -12,11 +13,18 @@ enum CRXInstaller {
             switch self {
             case .invalidInput: "Enter a Chrome Web Store link or a 32-letter extension ID."
             case .downloadFailed(let reason): "Download failed: \(reason)"
+            case .notOffered: "The Chrome Web Store has no version of this extension that Yuri can use."
             case .notACRX: "The download was not a Chrome extension package."
             case .unzipFailed: "Could not unpack the extension."
             }
         }
     }
+
+    /// The Chrome version Yuri gives the store. For an extension that needs a newer Chrome the
+    /// store sends nothing, so a real version stops working as extensions move on (1Password and
+    /// Bitwarden, with 131). Yuri isn't Chrome and has no version to compare: this one is above
+    /// any Chrome, so the store always sends the extension's current version.
+    private static let storeChromeVersion = "9999.0.0.0"
 
     /// Extracts the extension ID from a Web Store URL or a bare ID.
     /// IDs are 32 characters in the range a–p.
@@ -40,7 +48,7 @@ enum CRXInstaller {
         var components = URLComponents(string: "https://clients2.google.com/service/update2/crx")!
         components.queryItems = [
             URLQueryItem(name: "response", value: "redirect"),
-            URLQueryItem(name: "prodversion", value: "131.0.0.0"),
+            URLQueryItem(name: "prodversion", value: storeChromeVersion),
             URLQueryItem(name: "acceptformat", value: "crx2,crx3"),
             URLQueryItem(name: "x", value: "id=\(id)&uc"),
         ]
@@ -52,6 +60,8 @@ enum CRXInstaller {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw InstallError.downloadFailed("HTTP \(http.statusCode)")
             }
+            // The store's answer when it has nothing for this browser: 204, no content.
+            guard !body.isEmpty else { throw InstallError.notOffered }
             data = body
         } catch let error as InstallError {
             throw error
